@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Build output
+.next/
+out/
+dist/
+build/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+.coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Data (downloaded or generated; never committed)
+data/raw/
+data/processed/
+*.parquet
+*.zip
+*.duckdb
+*.duckdb.wal
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.vercel/
+.railway/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
