@@ -14,8 +14,8 @@ def test_health_returns_ok():
 
 
 def test_cors_allows_local_frontend():
-    response = client.get("/health", headers={"Origin": "http://localhost:3000"})
-    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+    response = client.get("/health", headers={"Origin": "http://localhost:3100"})
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3100"
 
 
 def test_cors_blocks_unknown_origin():
