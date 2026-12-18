@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 type Status = "checking" | "online" | "offline";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+// Unset in production until the backend is hosted; the pill is hidden then.
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const LABELS: Record<Status, string> = {
   checking: "Checking API…",
@@ -23,6 +24,7 @@ export function ApiStatus() {
   const [status, setStatus] = useState<Status>("checking");
 
   useEffect(() => {
+    if (!API_URL) return;
     const controller = new AbortController();
     fetch(`${API_URL}/health`, { signal: controller.signal })
       .then((res) => setStatus(res.ok ? "online" : "offline"))
@@ -31,6 +33,8 @@ export function ApiStatus() {
       });
     return () => controller.abort();
   }, []);
+
+  if (!API_URL) return null;
 
   return (
     <output className="inline-flex items-center gap-2 rounded-full border border-current/15 px-3 py-1 text-sm text-muted">
