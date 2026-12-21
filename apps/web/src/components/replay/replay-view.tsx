@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { causeSentence } from "@/lib/replay/days";
@@ -69,6 +70,12 @@ export function ReplayView({ info, days }: ReplayViewProps) {
             Delay Replay
           </p>
           <DayPicker current={date} days={days} />
+          <Link
+            href="/about"
+            className="pointer-events-auto text-xs text-slate-400 underline-offset-4 transition hover:text-slate-100 hover:underline"
+          >
+            How it works
+          </Link>
         </div>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-balance sm:text-3xl">
           {title}
