@@ -38,6 +38,19 @@ const TRAIL_FLOOR_ALPHA = 22;
 /** Ripple legs that passed on less than this are drawn faintly, so big chains stand out. */
 const MINOR_CARRIED_MIN = 15;
 
+/** True when the visitor has asked their device to reduce motion. */
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduced(query.matches);
+    const onChange = () => setReduced(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
+
 /** Zoom that fits the whole map inside the container with a small margin. */
 function useFitZoom() {
   const ref = useRef<HTMLDivElement>(null);
@@ -158,6 +171,7 @@ interface ReplayMapProps {
 
 export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   const { ref, zoom } = useFitZoom();
+  const reducedMotion = usePrefersReducedMotion();
 
   const highlight = useMemo(() => {
     if (!selected) return [];
@@ -171,7 +185,8 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
     const dimmed = selected !== null;
     const airports = airportsAt(model, time);
     const source = model.airportPositions[model.sourceIndex];
-    const pulse = (time % 30) / 30;
+    // A steady ring instead of a pulsing one when reduced motion is requested.
+    const pulse = reducedMotion ? 0.35 : (time % 30) / 30;
     return [
       ...staticLayers,
       new ScatterplotLayer<AirportDot>({
@@ -248,7 +263,7 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
         updateTriggers: { getPosition: time, getFillColor: [time, dimmed] },
       }),
     ];
-  }, [model, time, selected, highlight]);
+  }, [model, time, selected, highlight, reducedMotion]);
 
   return (
     <div
