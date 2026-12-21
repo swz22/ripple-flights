@@ -96,6 +96,14 @@ def best_hours(cells: list[dict], top: int = 3) -> list[dict]:
     return by_hour.select("hour", "late_share", "flights").head(top).to_dicts()
 
 
+def causes(df: pl.DataFrame) -> dict:
+    """Share of delay minutes by reported cause, for flights 15+ min late."""
+    late = df.filter(pl.col("arr_delay") >= 15)
+    minutes = {name: int(late[src].fill_null(0).sum()) for src, name in CAUSES.items()}
+    total = sum(minutes.values()) or 1
+    return {name: round(m / total, 4) for name, m in minutes.items()}
+
+
 def causes_by_month(df: pl.DataFrame) -> list[dict]:
     """Share of delay minutes by reported cause, per month, for flights 15+ min late."""
     late = df.filter(pl.col("arr_delay") >= 15)
@@ -157,7 +165,7 @@ def airport_summary(flights: pl.DataFrame, chains: pl.DataFrame, code: str, info
         "stats": departure_stats(deps),
         "heatmap": cells,
         "best_hours": best_hours(cells),
-        "causes_by_month": causes_by_month(deps),
+        "causes": causes(deps),
         "routes": routes(deps),
         "spread": spread_from(chains, code),
     }
@@ -243,7 +251,7 @@ def build(out_dir: Path = OUT_DIR) -> list[Path]:
         r["code"]: {"name": r["name"], "city": r["city"], "region": r["region"]}
         for r in airports.filter(pl.col("code").is_in(busiest)).to_dicts()
     }
-    national = departure_stats(flights)
+    national = {**departure_stats(flights), "causes": causes(flights)}
     period = {
         "from": str(flights["flight_date"].min()),
         "to": str(flights["flight_date"].max()),
@@ -268,7 +276,7 @@ def build(out_dir: Path = OUT_DIR) -> list[Path]:
         "daily": daily(flights),
         "airlines": airlines(flights, chains),
         "top_spreaders": [{**row, **info.get(row["airport"], {})} for row in top_spreaders(chains)],
-        "causes": causes_by_month(flights),
+        "causes_by_month": causes_by_month(flights),
     }
     written.append(_write(out_dir / "explore.json", explore))
     return written

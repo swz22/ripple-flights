@@ -83,3 +83,14 @@ def test_airlines_use_names_and_keep_unknown_codes():
     assert rows["WN"]["name"] == "Southwest"
     assert rows["ZZ"]["name"] == "ZZ"
     assert rows["ZZ"]["on_time_share"] == 0
+
+
+def test_causes_overall_add_up_to_one():
+    df = flights(
+        {"arr_delay": 60, "weather_delay": 30, "carrier_delay": 30},
+        {"arr_delay": 40, "late_aircraft_delay": 40},
+    )
+    shares = analytics.causes(df)
+    assert shares["weather"] == 0.3
+    assert shares["late_aircraft"] == 0.4
+    assert sum(shares.values()) == pytest.approx(1)
