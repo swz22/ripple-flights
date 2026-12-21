@@ -1,0 +1,27 @@
+import Link from "next/link";
+import { REPLAY_DAYS } from "@/lib/replay/days";
+
+const GITHUB_URL = "https://github.com/swz22/ripple-flights";
+
+export function SiteHeader() {
+  const link =
+    "rounded-md px-2 py-1 text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-sky-400";
+  return (
+    <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5 text-sm">
+      <Link href="/" className="font-semibold tracking-tight">
+        Ripple
+      </Link>
+      <nav aria-label="Main" className="flex items-center gap-1 sm:gap-3">
+        <Link href={`/replay/${REPLAY_DAYS[0].date}`} className={link}>
+          Replays
+        </Link>
+        <Link href="/about" className={link}>
+          How it's built
+        </Link>
+        <a href={GITHUB_URL} className={link}>
+          GitHub
+        </a>
+      </nav>
+    </header>
+  );
+}
