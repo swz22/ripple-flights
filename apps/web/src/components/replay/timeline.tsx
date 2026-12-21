@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { formatClock } from "@/lib/replay/model";
 
 const SPEEDS = [1, 2, 4];
@@ -84,7 +85,10 @@ export function Timeline({
           onChange={(e) => onSeek(Number(e.target.value))}
           aria-label="Time of day"
           aria-valuetext={formatClock(time)}
-          className="mt-2 w-full accent-sky-300"
+          className="timeline-range mt-1 w-full"
+          style={
+            { "--progress": `${((time - start) / (end - start)) * 100}%` } as React.CSSProperties
+          }
         />
         <div className="relative mt-1 h-4 text-[10px] text-slate-500" aria-hidden="true">
           {hours.map((h) => (
