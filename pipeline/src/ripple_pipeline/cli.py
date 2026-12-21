@@ -1,8 +1,9 @@
 import argparse
+from datetime import date
 
 import polars as pl
 
-from ripple_pipeline import airports, bts, chains, storms
+from ripple_pipeline import airports, bts, chains, export, storms
 from ripple_pipeline.paths import PROCESSED_DIR
 
 
@@ -21,6 +22,10 @@ def main() -> None:
     storm_cmd = commands.add_parser("storms", help="rank days by how far delays spread")
     storm_cmd.add_argument("--top", type=int, default=10, help="how many days to show")
 
+    export_cmd = commands.add_parser("export", help="export one day for the website's replay")
+    export_cmd.add_argument("day", help="day to export, as YYYY-MM-DD")
+    export_cmd.add_argument("airport", help="source airport code, e.g. DFW")
+
     args = parser.parse_args()
     if args.command == "flights":
         for value in args.months:
@@ -38,6 +43,9 @@ def main() -> None:
         ranked.write_parquet(out)
         _print_storm_days(ranked)
         print(f"saved {out}")
+    elif args.command == "export":
+        path = export.export_day(date.fromisoformat(args.day), args.airport.upper())
+        print(f"saved {path} ({path.stat().st_size / 1024:,.0f} KB)")
     elif args.command == "airports":
         path = airports.build()
         print(f"saved {path}")

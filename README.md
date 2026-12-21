@@ -28,9 +28,10 @@ uv run ripple-pipeline flights 2026-07    # download and clean one month of BTS 
 uv run ripple-pipeline airports            # airport locations and time zones
 uv run ripple-pipeline chains 2026-07     # trace delays passed between flights on the same plane
 uv run ripple-pipeline storms --top 10     # rank days by how far one airport's delays spread
+uv run ripple-pipeline export 2026-06-07 DFW  # write a replay day for the website
 ```
 
-Files land in `data/` (not committed).
+Working files land in `data/` (not committed). Exported replay days go to `apps/web/public/replay/` and are committed, so the site needs no backend for them.
 
 ## Data
 
