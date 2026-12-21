@@ -17,7 +17,17 @@ See how US flight delays start, spread and ripple across the country.
 ```
 apps/web    Next.js frontend
 apps/api    FastAPI backend
+pipeline    Python data pipeline (download, clean and prepare flight data)
 ```
+
+## Running the data pipeline
+
+```
+cd pipeline
+uv run ripple-pipeline flights 2026-07    # download and clean one month of BTS data
+```
+
+Files land in `data/` (not committed).
 
 ## Data
 
