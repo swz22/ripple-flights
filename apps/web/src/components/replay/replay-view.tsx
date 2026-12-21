@@ -68,7 +68,7 @@ export function ReplayView({ date, title }: ReplayViewProps) {
           {title}
         </h1>
         {day && (
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 [@media(max-height:500px)]:hidden">
             <Num>{percent(day.summary.source_late_share)}</Num> of {day.source_airport} departures
             left late and <Num>{percent(day.summary.source_cancel_share)}</Num> were cancelled.
             Planes carried <Num>{number(day.summary.spread_min)} minutes</Num> of that delay to{" "}
@@ -118,7 +118,21 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         onSelect={setSelectedFlight}
       />
       {!detail && (
-        <div className="pointer-events-none absolute top-8 right-8 hidden space-y-6 lg:block">
+        // Phones: below the map, when there's room. Hidden on short screens.
+        <div className="pointer-events-none absolute inset-x-6 top-[26rem] space-y-5 sm:hidden [@media(max-height:759px)]:hidden">
+          <Legend sourceAirport={day.source_airport} />
+          <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+        </div>
+      )}
+      {!detail && (
+        // Tablets held upright: side by side, between the map and the controls.
+        <div className="pointer-events-none absolute inset-x-8 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
+          <Legend sourceAirport={day.source_airport} />
+          <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+        </div>
+      )}
+      {!detail && (
+        <div className="pointer-events-none absolute top-8 right-8 hidden space-y-6 lg:landscape:block">
           <Legend sourceAirport={day.source_airport} />
           <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
         </div>
@@ -131,7 +145,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         aria-label="Replay controls"
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-6 pt-10 pb-6 sm:px-8"
       >
-        <dl className="mb-4 grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
+        <dl className="mb-4 grid grid-cols-3 gap-4 text-sm sm:max-w-xl [@media(max-height:500px)]:hidden">
           <Stat label="In the air" value={number(stats.airborne)} />
           <Stat
             label={`Delay passed on from ${day.source_airport}`}

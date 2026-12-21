@@ -9,7 +9,7 @@ interface ImpactListProps {
 export function ImpactList({ sourceAirport, airports }: ImpactListProps) {
   const max = airports[0]?.minutes ?? 1;
   return (
-    <div className="w-56">
+    <div className="w-full lg:w-56">
       <h2 className="text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80">
         Hit hardest by {sourceAirport}
       </h2>

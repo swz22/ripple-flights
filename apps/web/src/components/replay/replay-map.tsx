@@ -251,7 +251,10 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   }, [model, time, selected, highlight]);
 
   return (
-    <div ref={ref} className="absolute inset-x-0 top-36 bottom-36 sm:top-32 sm:bottom-32 lg:right-72">
+    <div
+      ref={ref}
+      className="absolute inset-x-0 top-36 h-64 sm:top-32 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
+    >
       <DeckGL
         views={VIEW}
         initialViewState={{ target: [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0], zoom }}
