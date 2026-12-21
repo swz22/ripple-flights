@@ -269,6 +269,13 @@ def build(out_dir: Path = OUT_DIR) -> list[Path]:
             out_dir / "airports.json", {"period": period, "national": national, "airports": index}
         )
     )
+    used = set(flights["origin"]) | set(flights["dest"])
+    names = {
+        r["code"]: r["city"] or r["name"]
+        for r in airports.filter(pl.col("code").is_in(list(used))).to_dicts()
+    }
+    written.append(_write(out_dir / "airport-cities.json", dict(sorted(names.items()))))
+
     explore = {
         "period": period,
         "national": national,
