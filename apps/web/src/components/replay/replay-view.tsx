@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadReplayDay } from "@/lib/replay/load";
 import {
@@ -63,13 +64,15 @@ export function ReplayView({ date, title }: ReplayViewProps) {
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
           Storm Day Replay
         </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-balance sm:text-3xl">
+          {title}
+        </h1>
         {day && (
-          <p className="mt-2 max-w-xl text-sm text-slate-400">
-            {percent(day.summary.source_late_share)} of {day.source_airport} departures left late
-            and {percent(day.summary.source_cancel_share)} were cancelled. Planes carried{" "}
-            {number(day.summary.spread_min)} minutes of that delay to{" "}
-            {number(day.summary.spread_airports)} other airports.
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
+            <Num>{percent(day.summary.source_late_share)}</Num> of {day.source_airport} departures
+            left late and <Num>{percent(day.summary.source_cancel_share)}</Num> were cancelled.
+            Planes carried <Num>{number(day.summary.spread_min)} minutes</Num> of that delay to{" "}
+            <Num>{number(day.summary.spread_airports)} other airports</Num>.
           </p>
         )}
       </header>
@@ -150,6 +153,10 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
       </section>
     </>
   );
+}
+
+function Num({ children }: { children: React.ReactNode }) {
+  return <span className="font-medium text-slate-100">{children}</span>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
