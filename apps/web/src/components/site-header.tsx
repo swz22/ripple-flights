@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { REPLAY_DAYS } from "@/lib/replay/days";
 
-const GITHUB_URL = "https://github.com/swz22/ripple-flights";
+export const GITHUB_URL = "https://github.com/swz22/ripple-flights";
 
 export function SiteHeader() {
   const link =
@@ -11,14 +11,22 @@ export function SiteHeader() {
       <Link href="/" className="font-semibold tracking-tight">
         Ripple
       </Link>
-      <nav aria-label="Main" className="flex items-center gap-1 sm:gap-3">
+      <nav aria-label="Main" className="flex flex-wrap items-center justify-end gap-x-1 sm:gap-x-3">
         <Link href={`/replay/${REPLAY_DAYS[0].date}`} className={link}>
           Replays
         </Link>
-        <Link href="/about" className={link}>
-          How it's built
+        <Link href="/airports" className={link}>
+          Airports
         </Link>
-        <a href={GITHUB_URL} className={link}>
+        <Link href="/explore" className={link}>
+          Explore
+        </Link>
+        <Link href="/about" className={link}>
+          <span className="sm:hidden">About</span>
+          <span className="hidden sm:inline">How it's built</span>
+        </Link>
+        {/* Hidden on phones to keep the menu on one line; linked from the About page too. */}
+        <a href={GITHUB_URL} className={`${link} hidden sm:inline`}>
           GitHub
         </a>
       </nav>

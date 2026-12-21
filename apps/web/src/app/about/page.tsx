@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type React from "react";
-import { SiteHeader } from "@/components/site-header";
+import { GITHUB_URL, SiteHeader } from "@/components/site-header";
 import { REPLAY_DAYS } from "@/lib/replay/days";
 
 export const metadata: Metadata = {
@@ -274,6 +274,14 @@ export default function AboutPage() {
             </li>
           </ul>
         </Section>
+
+        <p className="mt-14 text-sm text-muted">
+          The full source code, pipeline and tests are on{" "}
+          <a href={GITHUB_URL} className="underline underline-offset-4 hover:text-foreground">
+            GitHub
+          </a>
+          .
+        </p>
       </main>
     </>
   );

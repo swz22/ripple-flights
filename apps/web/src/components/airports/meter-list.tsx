@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { airportCity } from "@/lib/analytics/data";
+
+interface MeterRow {
+  code: string;
+  value: number;
+  /** Shown on the right, e.g. "31% late". */
+  figure: string;
+  /** Shown under the name, e.g. "6,221 flights". */
+  detail?: string;
+  href?: string;
+}
+
+/** A name, a bar and a figure per row, with bars aligned. Bars share one scale. */
+export function MeterList({ rows, max, label }: { rows: MeterRow[]; max: number; label: string }) {
+  return (
+    <ul aria-label={label} className="space-y-3">
+      {rows.map((row) => {
+        const name = (
+          <>
+            <span className="font-medium">{row.code}</span>{" "}
+            <span className="text-muted">{airportCity(row.code)}</span>
+          </>
+        );
+        return (
+          <li key={row.code} className="text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="truncate">
+                {row.href ? (
+                  <Link href={row.href} className="underline-offset-4 hover:underline">
+                    {name}
+                  </Link>
+                ) : (
+                  name
+                )}
+                {row.detail && <span className="ml-2 text-xs text-muted">{row.detail}</span>}
+              </span>
+              <span className="shrink-0 tabular-nums">{row.figure}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 rounded-full bg-current/10">
+              <div
+                className="h-1.5 rounded-full bg-[#257de0] dark:bg-[#338ced]"
+                style={{ width: `${Math.max(2, (row.value / max) * 100)}%` }}
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
