@@ -1,10 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadReplayDay } from "@/lib/replay/load";
-import { buildModel, progress, type ReplayModel, rippleTotals } from "@/lib/replay/model";
+import {
+  buildModel,
+  chainDetail,
+  progress,
+  type ReplayModel,
+  rippleTotals,
+} from "@/lib/replay/model";
 import type { ReplayDay } from "@/lib/replay/types";
+import { ChainPanel } from "./chain-panel";
 import { Timeline } from "./timeline";
 import { usePlayback } from "./use-playback";
 
@@ -83,6 +90,12 @@ export function ReplayView({ date, title }: ReplayViewProps) {
 function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
   const playback = usePlayback(model.start, model.end);
   const { time } = playback;
+  const [selectedFlight, setSelectedFlight] = useState<number | null>(null);
+  const detail = useMemo(
+    () => (selectedFlight === null ? null : chainDetail(model, selectedFlight)),
+    [model, selectedFlight],
+  );
+  const closePanel = useCallback(() => setSelectedFlight(null), []);
 
   const stats = useMemo(() => {
     let airborne = 0;
@@ -92,7 +105,15 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
 
   return (
     <>
-      <ReplayMap model={model} time={time} />
+      <ReplayMap
+        model={model}
+        time={time}
+        selected={detail ? detail.legs.map((l) => l.index) : null}
+        onSelect={setSelectedFlight}
+      />
+      {detail && (
+        <ChainPanel detail={detail} timeZoneLabel={timeZoneLabel(day)} onClose={closePanel} />
+      )}
 
       <section
         aria-label="Replay controls"

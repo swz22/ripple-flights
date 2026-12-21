@@ -3,12 +3,14 @@ import { delayColor } from "./colors";
 import {
   binAt,
   buildModel,
+  chainDetail,
   controlPoint,
   curvePath,
   formatClock,
   pointOnCurve,
   progress,
   rippleTotals,
+  sliceCurve,
 } from "./model";
 import type { ReplayDay } from "./types";
 
@@ -84,6 +86,22 @@ describe("curves", () => {
   });
 });
 
+describe("sliceCurve", () => {
+  it("cuts a precomputed curve at the plane's position", () => {
+    const curve: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [20, 0],
+    ];
+    expect(sliceCurve(curve, 1)).toBe(curve);
+    expect(sliceCurve(curve, 0.75)).toEqual([
+      [0, 0],
+      [10, 0],
+      [15, 0],
+    ]);
+  });
+});
+
 describe("progress", () => {
   it("is null before departure and after arrival", () => {
     expect(progress({ dep: 100, arr: 200 }, 50)).toBeNull();
@@ -119,6 +137,22 @@ describe("buildModel", () => {
   it("totals delay passed on, as it happens", () => {
     expect(rippleTotals(model, 700)).toEqual({ minutes: 0, airports: 0 });
     expect(rippleTotals(model, 850)).toEqual({ minutes: 60, airports: 1 });
+  });
+});
+
+describe("chainDetail", () => {
+  const model = buildModel(tinyDay());
+
+  it("returns the whole chain from any of its flights", () => {
+    const detail = chainDetail(model, 1);
+    expect(detail.legs.map((l) => `${l.origin}-${l.dest}`)).toEqual(["DFW-DEN", "DEN-ORD"]);
+    expect(detail.sourceAirport).toBe("DFW");
+    expect(detail.totalCarried).toBe(60);
+    expect(detail.legs[1]).toMatchObject({ inbound: 80, absorbed: 20, carried: 60 });
+  });
+
+  it("returns just the flight when it isn't part of a chain", () => {
+    expect(chainDetail(model, 3).legs.map((l) => l.index)).toEqual([3]);
   });
 });
 

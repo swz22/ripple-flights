@@ -19,6 +19,8 @@ export interface ModelFlight {
 export interface RippleLeg extends ModelFlight {
   carried: number;
   chainPosition: number;
+  /** Full route, calculated once so each frame only slices it. */
+  curve: Point[];
 }
 
 export interface ReplayModel {
@@ -34,6 +36,12 @@ export interface ReplayModel {
   airportDelay: Float32Array[];
   /** Departures counted in each airport's trailing-hour window, per time bin. */
   airportDepartures: Uint16Array[];
+  /** Flights by index, for the ones drawn on the map. */
+  byIndex: Map<number, ModelFlight>;
+  /** The same plane's next flight, by flight index (the reverse of `prev`). */
+  next: Map<number, number>;
+  /** Flight indexes in each delay chain, in order, keyed by the chain's first flight. */
+  chains: Map<number, number[]>;
   start: number;
   end: number;
 }
@@ -52,6 +60,8 @@ export function controlPoint(from: Point, to: Point, bend = 0.18): Point {
   return [mx - dy * bend, my + dx * bend];
 }
 
+export const CURVE_STEPS = 24;
+
 export function pointOnCurve(from: Point, control: Point, to: Point, t: number): Point {
   const u = 1 - t;
   return [
@@ -61,7 +71,13 @@ export function pointOnCurve(from: Point, control: Point, to: Point, t: number):
 }
 
 /** Points along the curve from its start up to progress t (0-1). */
-export function curvePath(from: Point, control: Point, to: Point, t: number, steps = 24): Point[] {
+export function curvePath(
+  from: Point,
+  control: Point,
+  to: Point,
+  t: number,
+  steps = CURVE_STEPS,
+): Point[] {
   const end = Math.max(0, Math.min(1, t));
   const count = Math.max(2, Math.ceil(steps * end) + 1);
   return Array.from({ length: count }, (_, i) =>
@@ -124,6 +140,7 @@ export function buildModel(day: ReplayDay): ReplayModel {
         ...flight,
         carried: f.carried[i] ?? 0,
         chainPosition: f.chain_position[i] ?? 0,
+        curve: curvePath(flight.from, flight.control, flight.to, 1, CURVE_STEPS),
       });
     }
   }
@@ -134,6 +151,22 @@ export function buildModel(day: ReplayDay): ReplayModel {
   const start = Math.floor(deps[Math.floor(deps.length * 0.01)] / 60) * 60;
   const end = Math.ceil(arrs[Math.floor(arrs.length * 0.98)] / 60) * 60;
 
+  const next = new Map<number, number>();
+  const chains = new Map<number, number[]>();
+  for (let i = 0; i < f.origin.length; i++) {
+    const prev = f.prev[i];
+    if (prev !== null) next.set(prev, i);
+    const root = f.chain_root[i];
+    if (root !== null) {
+      const legs = chains.get(root) ?? [];
+      legs.push(i);
+      chains.set(root, legs);
+    }
+  }
+  for (const legs of chains.values()) {
+    legs.sort((a, b) => (f.chain_position[a] ?? 0) - (f.chain_position[b] ?? 0));
+  }
+
   const { delay, count } = trailingDepartureDelay(day, start, end);
   return {
     day,
@@ -143,6 +176,9 @@ export function buildModel(day: ReplayDay): ReplayModel {
     ripple,
     airportDelay: delay,
     airportDepartures: count,
+    byIndex,
+    next,
+    chains,
     start,
     end,
   };
@@ -198,4 +234,73 @@ export function formatClock(minutes: number): string {
   const h = Math.floor(m / 60);
   const label = `${h % 12 === 0 ? 12 : h % 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
   return dayOffset > 0 ? `${label} +${dayOffset}` : dayOffset < 0 ? `${label} −1` : label;
+}
+
+/** The flown part of a precomputed curve (from `curvePath(..., 1)`), up to progress t. */
+export function sliceCurve(curve: Point[], t: number): Point[] {
+  if (t >= 1) return curve;
+  const exact = Math.max(0, t) * (curve.length - 1);
+  const whole = Math.floor(exact);
+  const head = curve.slice(0, whole + 1);
+  const a = curve[whole];
+  const b = curve[Math.min(whole + 1, curve.length - 1)];
+  const frac = exact - whole;
+  head.push([a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac]);
+  return head;
+}
+
+export interface ChainLeg {
+  index: number;
+  airline: string;
+  flightNumber: string;
+  origin: string;
+  dest: string;
+  schedDep: number;
+  depDelay: number;
+  arrDelay: number;
+  inbound: number;
+  absorbed: number;
+  carried: number;
+  newDelay: number;
+}
+
+export interface ChainDetail {
+  tail: string | null;
+  sourceAirport: string | null;
+  legs: ChainLeg[];
+  /** The plane's next flight after the chain ended, if it flew that day. */
+  after: ChainLeg | null;
+  totalCarried: number;
+}
+
+/** The delay chain that a flight belongs to, for the detail panel. */
+export function chainDetail(model: ReplayModel, index: number): ChainDetail {
+  const { day } = model;
+  const f = day.flights;
+  const root = f.chain_root[index];
+  const indexes = (root !== null && model.chains.get(root)) || [index];
+  const leg = (i: number): ChainLeg => ({
+    index: i,
+    airline: f.airline[i],
+    flightNumber: f.flight_number[i],
+    origin: day.airports.code[f.origin[i]],
+    dest: day.airports.code[f.dest[i]],
+    schedDep: f.sched_dep[i],
+    depDelay: f.dep_delay[i] ?? 0,
+    arrDelay: f.arr_delay[i] ?? 0,
+    inbound: f.inbound_delay[i] ?? 0,
+    absorbed: f.absorbed[i] ?? 0,
+    carried: f.carried[i] ?? 0,
+    newDelay: f.new_delay[i] ?? 0,
+  });
+  const legs = indexes.map(leg);
+  const afterIndex = model.next.get(indexes[indexes.length - 1]);
+  const source = f.chain_source[indexes[0]];
+  return {
+    tail: f.tail_number[index],
+    sourceAirport: source === null ? null : day.airports.code[source],
+    legs,
+    after: afterIndex === undefined ? null : leg(afterIndex),
+    totalCarried: legs.reduce((sum, l) => sum + l.carried, 0),
+  };
 }

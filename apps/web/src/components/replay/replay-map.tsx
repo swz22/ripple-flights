@@ -1,6 +1,6 @@
 "use client";
 
-import { COORDINATE_SYSTEM, OrthographicView } from "@deck.gl/core";
+import { COORDINATE_SYSTEM, OrthographicView, type PickingInfo } from "@deck.gl/core";
 import { GeoJsonLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
 import type { MultiLineString } from "geojson";
@@ -17,6 +17,7 @@ import {
   progress,
   type ReplayModel,
   type RippleLeg,
+  sliceCurve,
 } from "@/lib/replay/model";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/replay/projection";
 
@@ -55,11 +56,13 @@ function useFitZoom() {
 }
 
 interface Plane {
+  index: number;
   position: [number, number];
   color: RGBA;
 }
 
 interface Trail {
+  index: number;
   path: [number, number][];
   color: RGBA;
   width: number;
@@ -94,21 +97,25 @@ const staticLayers = [
   }),
 ];
 
-function planesAt(flights: ModelFlight[], time: number): Plane[] {
+const dim = (color: RGBA, on: boolean): RGBA =>
+  on ? [color[0], color[1], color[2], Math.round(color[3] * 0.25)] : color;
+
+function planesAt(flights: ModelFlight[], time: number, dimmed: boolean): Plane[] {
   const planes: Plane[] = [];
   for (const f of flights) {
     const t = progress(f, time);
     if (t === null) continue;
     const late = f.arrDelay >= 15;
     planes.push({
+      index: f.index,
       position: pointOnCurve(f.from, f.control, f.to, t),
-      color: delayColor(f.arrDelay, late ? 235 : 110),
+      color: dim(delayColor(f.arrDelay, late ? 235 : 110), dimmed),
     });
   }
   return planes;
 }
 
-function trailsAt(ripple: RippleLeg[], time: number): Trail[] {
+function trailsAt(ripple: RippleLeg[], time: number, dimmed: boolean): Trail[] {
   const trails: Trail[] = [];
   for (const leg of ripple) {
     if (time < leg.dep) continue;
@@ -116,8 +123,9 @@ function trailsAt(ripple: RippleLeg[], time: number): Trail[] {
     const sinceLanding = Math.max(0, time - leg.arr);
     const alpha = Math.max(TRAIL_FLOOR_ALPHA, 230 * (1 - sinceLanding / TRAIL_FADE_MIN));
     trails.push({
-      path: curvePath(leg.from, leg.control, leg.to, flown),
-      color: delayColor(Math.max(leg.arrDelay, leg.carried), alpha),
+      index: leg.index,
+      path: sliceCurve(leg.curve, flown),
+      color: dim(delayColor(Math.max(leg.arrDelay, leg.carried), alpha), dimmed),
       width: 1 + Math.min(2, leg.carried / 60),
     });
   }
@@ -138,12 +146,24 @@ function airportsAt(model: ReplayModel, time: number): AirportDot[] {
 interface ReplayMapProps {
   model: ReplayModel;
   time: number;
+  /** Flights in the selected chain, highlighted on the map. */
+  selected: number[] | null;
+  onSelect: (flightIndex: number | null) => void;
 }
 
-export function ReplayMap({ model, time }: ReplayMapProps) {
+export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   const { ref, zoom } = useFitZoom();
 
+  const highlight = useMemo(() => {
+    if (!selected) return [];
+    return selected.flatMap((i) => {
+      const f = model.byIndex.get(i);
+      return f ? [{ index: i, path: curvePath(f.from, f.control, f.to, 1) }] : [];
+    });
+  }, [model, selected]);
+
   const layers = useMemo(() => {
+    const dimmed = selected !== null;
     const airports = airportsAt(model, time);
     const source = model.airportPositions[model.sourceIndex];
     const pulse = (time % 30) / 30;
@@ -155,13 +175,13 @@ export function ReplayMap({ model, time }: ReplayMapProps) {
         coordinateSystem: CARTESIAN,
         getPosition: (a) => a.position,
         getRadius: (a) => 4 + Math.min(14, a.delay / 8),
-        getFillColor: (a) => delayColor(a.delay, 45),
+        getFillColor: (a) => dim(delayColor(a.delay, 45), dimmed),
         radiusUnits: "common",
-        updateTriggers: { getRadius: time, getFillColor: time },
+        updateTriggers: { getRadius: time, getFillColor: [time, dimmed] },
       }),
       new PathLayer<Trail>({
         id: "ripple-trails",
-        data: trailsAt(model.ripple, time),
+        data: trailsAt(model.ripple, time, dimmed),
         coordinateSystem: CARTESIAN,
         getPath: (t) => t.path,
         getColor: (t) => t.color,
@@ -169,7 +189,19 @@ export function ReplayMap({ model, time }: ReplayMapProps) {
         widthUnits: "pixels",
         capRounded: true,
         jointRounded: true,
-        updateTriggers: { getPath: time, getColor: time },
+        pickable: true,
+        updateTriggers: { getPath: time, getColor: [time, dimmed] },
+      }),
+      new PathLayer<{ index: number; path: [number, number][] }>({
+        id: "selected-chain",
+        data: highlight,
+        coordinateSystem: CARTESIAN,
+        getPath: (h) => h.path,
+        getColor: [255, 255, 255, 235],
+        getWidth: 2.5,
+        widthUnits: "pixels",
+        capRounded: true,
+        jointRounded: true,
       }),
       new ScatterplotLayer<AirportDot>({
         id: "airports",
@@ -201,16 +233,17 @@ export function ReplayMap({ model, time }: ReplayMapProps) {
         : []),
       new ScatterplotLayer<Plane>({
         id: "planes",
-        data: planesAt(model.flights, time),
+        data: planesAt(model.flights, time, dimmed),
         coordinateSystem: CARTESIAN,
         getPosition: (p) => p.position,
         getFillColor: (p) => p.color,
         getRadius: 1.4,
         radiusUnits: "pixels",
-        updateTriggers: { getPosition: time, getFillColor: time },
+        pickable: true,
+        updateTriggers: { getPosition: time, getFillColor: [time, dimmed] },
       }),
     ];
-  }, [model, time]);
+  }, [model, time, selected, highlight]);
 
   return (
     <div ref={ref} className="absolute inset-x-0 top-36 bottom-36 sm:top-32 sm:bottom-32">
@@ -218,7 +251,9 @@ export function ReplayMap({ model, time }: ReplayMapProps) {
         views={VIEW}
         initialViewState={{ target: [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0], zoom }}
         layers={layers}
-        getCursor={() => "default"}
+        pickingRadius={8}
+        onClick={(info: PickingInfo<Plane | Trail>) => onSelect(info.object?.index ?? null)}
+        getCursor={({ isHovering }) => (isHovering ? "pointer" : "default")}
       />
     </div>
   );
