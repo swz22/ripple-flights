@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { causeSentence } from "@/lib/replay/days";
 import { loadReplayDay } from "@/lib/replay/load";
 import {
   buildModel,
@@ -12,8 +13,9 @@ import {
   rippleTotals,
   topAirportsHit,
 } from "@/lib/replay/model";
-import type { ReplayDay } from "@/lib/replay/types";
+import type { ReplayDay, ReplayDayInfo } from "@/lib/replay/types";
 import { ChainPanel } from "./chain-panel";
+import { DayPicker } from "./day-picker";
 import { ImpactList } from "./impact-list";
 import { Legend } from "./legend";
 import { Timeline } from "./timeline";
@@ -36,11 +38,12 @@ function timeZoneLabel(day: ReplayDay): string {
 }
 
 interface ReplayViewProps {
-  date: string;
-  title: string;
+  info: ReplayDayInfo;
+  days: ReplayDayInfo[];
 }
 
-export function ReplayView({ date, title }: ReplayViewProps) {
+export function ReplayView({ info, days }: ReplayViewProps) {
+  const { date, title } = info;
   const [day, setDay] = useState<ReplayDay | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,9 +64,12 @@ export function ReplayView({ date, title }: ReplayViewProps) {
   return (
     <main className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100">
       <header className="pointer-events-none absolute inset-x-0 top-0 p-6 sm:p-8">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
-          Storm Day Replay
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
+            Delay Replay
+          </p>
+          <DayPicker current={date} days={days} />
+        </div>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-balance sm:text-3xl">
           {title}
         </h1>
@@ -75,6 +81,9 @@ export function ReplayView({ date, title }: ReplayViewProps) {
             <Num>{number(day.summary.spread_airports)} other airports</Num>.
           </p>
         )}
+        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500 [@media(max-height:500px)]:hidden max-sm:hidden">
+          {causeSentence(info)}
+        </p>
       </header>
 
       {model && day && <Player model={model} day={day} />}

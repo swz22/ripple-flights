@@ -17,6 +17,8 @@ export interface ReplayDay {
     source_cancel_share: number;
     us_late_share: number;
     us_cancel_share: number;
+    /** Share of delay minutes at the source airport, by the airlines' reported cause. */
+    source_causes: Record<DelayCause, number>;
   };
   airports: {
     code: string[];
@@ -55,7 +57,14 @@ export interface ReplayDay {
   };
 }
 
-/** Replay days that have been exported to /public/replay. */
-export const REPLAY_DAYS = [
-  { date: "2026-06-07", airport: "DFW", title: "Dallas/Fort Worth, June 7, 2026" },
-] as const;
+export type DelayCause = "airline" | "weather" | "air_traffic" | "late_aircraft" | "security";
+
+/** One entry in the list of curated days, written by `ripple-pipeline export-all`. */
+export interface ReplayDayInfo {
+  date: string;
+  airport: string;
+  place: string;
+  title: string;
+  kicker: string;
+  summary: ReplayDay["summary"];
+}

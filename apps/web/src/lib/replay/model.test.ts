@@ -34,6 +34,7 @@ function tinyDay(): ReplayDay {
       source_cancel_share: 0,
       us_late_share: 0.5,
       us_cancel_share: 0,
+      source_causes: { airline: 0, weather: 1, air_traffic: 0, late_aircraft: 0, security: 0 },
     },
     airports: {
       code: ["ATL", "DEN", "DFW", "ORD"],

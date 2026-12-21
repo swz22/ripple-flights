@@ -275,7 +275,7 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   return (
     <div
       ref={ref}
-      className="absolute inset-x-0 top-36 h-64 sm:top-32 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
+      className="absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
     >
       <DeckGL
         views={VIEW}
