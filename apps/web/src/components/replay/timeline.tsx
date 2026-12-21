@@ -1,0 +1,108 @@
+"use client";
+
+import type React from "react";
+import { formatClock } from "@/lib/replay/model";
+
+const SPEEDS = [1, 2, 4];
+
+interface TimelineProps {
+  start: number;
+  end: number;
+  time: number;
+  playing: boolean;
+  speed: number;
+  timeZoneLabel: string;
+  onToggle: () => void;
+  onSeek: (time: number) => void;
+  onSpeed: (speed: number) => void;
+}
+
+export function Timeline({
+  start,
+  end,
+  time,
+  playing,
+  speed,
+  timeZoneLabel,
+  onToggle,
+  onSeek,
+  onSpeed,
+}: TimelineProps) {
+  const hours = [];
+  for (let h = Math.ceil(start / 180) * 180; h <= end; h += 180) hours.push(h);
+
+  return (
+    <div className="flex items-center gap-4">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={playing ? "Pause" : "Play"}
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-300 text-slate-950 shadow-[0_0_24px_rgba(125,211,252,0.35)] transition hover:bg-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+      >
+        {playing ? (
+          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="ml-0.5 size-5" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+          </svg>
+        )}
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="font-mono text-xl tabular-nums tracking-tight text-slate-50 sm:text-2xl">
+            {formatClock(time)}
+            <span className="ml-2 font-sans text-xs text-slate-400">{timeZoneLabel}</span>
+          </p>
+          <fieldset className="flex gap-1">
+            <legend className="sr-only">Playback speed</legend>
+            {SPEEDS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => onSpeed(s)}
+                aria-pressed={speed === s}
+                className={`rounded-md px-2 py-0.5 text-xs tabular-nums transition ${
+                  speed === s
+                    ? "bg-slate-100/15 text-slate-50"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {s}×
+              </button>
+            ))}
+          </fieldset>
+        </div>
+        <input
+          type="range"
+          min={start}
+          max={end}
+          step={1}
+          value={time}
+          onChange={(e) => onSeek(Number(e.target.value))}
+          aria-label="Time of day"
+          aria-valuetext={formatClock(time)}
+          className="timeline-range mt-1 w-full"
+          style={
+            { "--progress": `${((time - start) / (end - start)) * 100}%` } as React.CSSProperties
+          }
+        />
+        <div className="relative mt-1 h-4 text-[10px] text-slate-500" aria-hidden="true">
+          {hours.map((h) => (
+            <span
+              key={h}
+              // Every 3 hours on wider screens, every 6 on phones.
+              className={`absolute -translate-x-1/2 whitespace-nowrap ${h % 360 ? "hidden sm:block" : ""}`}
+              style={{ left: `${((h - start) / (end - start)) * 100}%` }}
+            >
+              {formatClock(h).replace(":00", "").replace(" +1", "")}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

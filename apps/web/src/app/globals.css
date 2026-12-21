@@ -27,3 +27,64 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
+
+/* Replay timeline: slim track that fills up to the handle, with a glowing handle. */
+.timeline-range {
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+.timeline-range:focus {
+  outline: none;
+}
+.timeline-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    rgb(125 211 252) var(--progress),
+    rgb(255 255 255 / 0.12) var(--progress)
+  );
+}
+.timeline-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.12);
+}
+.timeline-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgb(125 211 252);
+}
+.timeline-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: white;
+  box-shadow:
+    0 0 0 4px rgb(125 211 252 / 0.25),
+    0 0 16px rgb(125 211 252 / 0.6);
+}
+.timeline-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: white;
+  box-shadow:
+    0 0 0 4px rgb(125 211 252 / 0.25),
+    0 0 16px rgb(125 211 252 / 0.6);
+}
+.timeline-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 4px rgb(186 230 253 / 0.7),
+    0 0 16px rgb(125 211 252 / 0.8);
+}
+.timeline-range:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 4px rgb(186 230 253 / 0.7),
+    0 0 16px rgb(125 211 252 / 0.8);
+}
