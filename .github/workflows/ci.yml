@@ -59,4 +59,5 @@ jobs:
       - run: npm run lint
       - run: npx next typegen
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build

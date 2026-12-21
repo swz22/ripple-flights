@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { delayColor } from "./colors";
+import {
+  binAt,
+  buildModel,
+  controlPoint,
+  curvePath,
+  formatClock,
+  pointOnCurve,
+  progress,
+  rippleTotals,
+} from "./model";
+import type { ReplayDay } from "./types";
+
+/** DFW (source) -> DEN -> ORD chain carrying delay, plus one on-time ATL flight. */
+function tinyDay(): ReplayDay {
+  return {
+    version: 1,
+    date: "2026-06-07",
+    source_airport: "DFW",
+    time_zone: "America/Chicago",
+    t0_utc: "2026-06-07T05:00:00+00:00",
+    summary: {
+      flights: 4,
+      airports: 4,
+      spread_min: 0,
+      spread_airports: 0,
+      spread_flights: 0,
+      source_departures: 1,
+      source_late_share: 1,
+      source_cancel_share: 0,
+      us_late_share: 0.5,
+      us_cancel_share: 0,
+    },
+    airports: {
+      code: ["ATL", "DEN", "DFW", "ORD"],
+      name: ["Atlanta", "Denver", "Dallas", "Chicago"],
+      city: ["Atlanta", "Denver", "Dallas", "Chicago"],
+      region: ["GA", "CO", "TX", "IL"],
+      lat: [33.64, 39.86, 32.9, 41.98],
+      lon: [-84.43, -104.67, -97.04, -87.9],
+    },
+    flights: {
+      airline: ["AA", "AA", "DL", "AA"],
+      flight_number: ["1", "2", "3", "4"],
+      tail_number: ["N1", "N1", "N3", "N4"],
+      origin: [2, 1, 0, 2],
+      dest: [1, 3, 3, 3],
+      sched_dep: [600, 780, 610, 620],
+      sched_arr: [730, 930, 700, 760],
+      dep: [690, 840, 610, null],
+      arr: [810, 980, 700, null],
+      dep_delay: [90, 60, 0, null],
+      arr_delay: [80, 50, 0, null],
+      cancelled: [0, 0, 0, 1],
+      diverted: [0, 0, 0, 0],
+      prev: [null, 0, null, null],
+      inbound_delay: [0, 80, 0, null],
+      absorbed: [0, 20, 0, null],
+      carried: [0, 60, 0, null],
+      new_delay: [90, 0, 0, null],
+      air_delay: [0, 0, 0, null],
+      chain_root: [0, 0, 2, null],
+      chain_position: [0, 1, 0, null],
+      chain_source: [2, 2, 0, null],
+    },
+  };
+}
+
+describe("curves", () => {
+  it("starts and ends at the airports", () => {
+    const from: [number, number] = [0, 0];
+    const to: [number, number] = [100, 0];
+    const c = controlPoint(from, to);
+    expect(pointOnCurve(from, c, to, 0)).toEqual(from);
+    expect(pointOnCurve(from, c, to, 1)).toEqual(to);
+    expect(c[1]).not.toBe(0); // bows away from the straight line
+  });
+
+  it("draws only the flown part of the route", () => {
+    const path = curvePath([0, 0], [50, 20], [100, 0], 0.5);
+    expect(path[0]).toEqual([0, 0]);
+    expect(path.at(-1)).toEqual(pointOnCurve([0, 0], [50, 20], [100, 0], 0.5));
+  });
+});
+
+describe("progress", () => {
+  it("is null before departure and after arrival", () => {
+    expect(progress({ dep: 100, arr: 200 }, 50)).toBeNull();
+    expect(progress({ dep: 100, arr: 200 }, 200)).toBeNull();
+    expect(progress({ dep: 100, arr: 200 }, 150)).toBe(0.5);
+  });
+});
+
+describe("buildModel", () => {
+  const model = buildModel(tinyDay());
+
+  it("drops cancelled flights", () => {
+    expect(model.flights.map((f) => f.index)).toEqual([0, 1, 2]);
+  });
+
+  it("leaves out routes to Alaska and Hawaii, which are drawn as insets", () => {
+    const day = tinyDay();
+    day.airports.region[1] = "HI"; // pretend DEN is in Hawaii
+    expect(buildModel(day).flights.map((f) => f.index)).toEqual([2]);
+  });
+
+  it("keeps whole chains that passed delay on from the source", () => {
+    expect(model.ripple.map((l) => l.index)).toEqual([0, 1]);
+  });
+
+  it("averages departure delay over the trailing hour", () => {
+    const dfw = 2;
+    // DFW's late departure at 11:30 counts until 12:30, then drops out.
+    expect(model.airportDelay[dfw][binAt(model, 700)]).toBe(90);
+    expect(model.airportDepartures[dfw][binAt(model, 760)]).toBe(0);
+  });
+
+  it("totals delay passed on, as it happens", () => {
+    expect(rippleTotals(model, 700)).toEqual({ minutes: 0, airports: 0 });
+    expect(rippleTotals(model, 850)).toEqual({ minutes: 60, airports: 1 });
+  });
+});
+
+describe("formatClock", () => {
+  it("labels times relative to local midnight", () => {
+    expect(formatClock(0)).toBe("12:00 AM");
+    expect(formatClock(1035)).toBe("5:15 PM");
+    expect(formatClock(1500)).toBe("1:00 AM +1");
+  });
+});
+
+describe("delayColor", () => {
+  it("runs from calm to red as delay grows", () => {
+    expect(delayColor(0)).toEqual([148, 178, 230, 255]);
+    expect(delayColor(15)).toEqual([251, 191, 36, 255]);
+    expect(delayColor(500, 100)).toEqual([190, 24, 93, 100]);
+  });
+});

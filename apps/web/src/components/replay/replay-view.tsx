@@ -2,9 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { mapAirports } from "@/lib/replay/airports";
 import { loadReplayDay } from "@/lib/replay/load";
+import { buildModel, progress, type ReplayModel, rippleTotals } from "@/lib/replay/model";
 import type { ReplayDay } from "@/lib/replay/types";
+import { Timeline } from "./timeline";
+import { usePlayback } from "./use-playback";
 
 // The map uses WebGL, which only exists in the browser.
 const ReplayMap = dynamic(() => import("./replay-map").then((m) => m.ReplayMap), {
@@ -12,7 +14,15 @@ const ReplayMap = dynamic(() => import("./replay-map").then((m) => m.ReplayMap),
 });
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const number = (n: number) => n.toLocaleString("en-US");
+const number = (n: number) => Math.round(n).toLocaleString("en-US");
+
+function timeZoneLabel(day: ReplayDay): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: day.time_zone,
+    timeZoneName: "short",
+  }).formatToParts(new Date(day.t0_utc));
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+}
 
 interface ReplayViewProps {
   date: string;
@@ -35,12 +45,10 @@ export function ReplayView({ date, title }: ReplayViewProps) {
     return () => controller.abort();
   }, [date]);
 
-  const airports = useMemo(() => (day ? mapAirports(day) : []), [day]);
+  const model = useMemo(() => (day ? buildModel(day) : null), [day]);
 
   return (
     <main className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100">
-      {day && <ReplayMap airports={airports} />}
-
       <header className="pointer-events-none absolute inset-x-0 top-0 p-6 sm:p-8">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
           Storm Day Replay
@@ -56,9 +64,11 @@ export function ReplayView({ date, title }: ReplayViewProps) {
         )}
       </header>
 
+      {model && day && <Player model={model} day={day} />}
+
       {!day && !error && (
         <p className="absolute inset-0 grid place-items-center text-sm text-slate-400">
-          Loading {number(20000)}+ flights…
+          Loading 20,000+ flights…
         </p>
       )}
       {error && (
@@ -67,5 +77,56 @@ export function ReplayView({ date, title }: ReplayViewProps) {
         </p>
       )}
     </main>
+  );
+}
+
+function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
+  const playback = usePlayback(model.start, model.end);
+  const { time } = playback;
+
+  const stats = useMemo(() => {
+    let airborne = 0;
+    for (const f of model.flights) if (progress(f, time) !== null) airborne++;
+    return { airborne, ...rippleTotals(model, time) };
+  }, [model, time]);
+
+  return (
+    <>
+      <ReplayMap model={model} time={time} />
+
+      <section
+        aria-label="Replay controls"
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-6 pt-10 pb-6 sm:px-8"
+      >
+        <dl className="mb-4 grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
+          <Stat label="In the air" value={number(stats.airborne)} />
+          <Stat
+            label={`Delay passed on from ${day.source_airport}`}
+            value={`${number(stats.minutes)} min`}
+          />
+          <Stat label="Airports reached" value={number(stats.airports)} />
+        </dl>
+        <Timeline
+          start={model.start}
+          end={model.end}
+          time={time}
+          playing={playback.playing}
+          speed={playback.speed}
+          timeZoneLabel={timeZoneLabel(day)}
+          onToggle={playback.toggle}
+          onSeek={playback.seek}
+          onSpeed={playback.setSpeed}
+        />
+      </section>
+    </>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-[11px] leading-tight text-slate-400">{label}</dt>
+      <dd className="mt-0.5 font-mono text-base tabular-nums text-slate-50 sm:text-lg">{value}</dd>
+    </div>
   );
 }

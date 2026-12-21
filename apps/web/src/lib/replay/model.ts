@@ -1,0 +1,201 @@
+import { project } from "./projection";
+import type { ReplayDay } from "./types";
+
+type Point = [number, number];
+
+export interface ModelFlight {
+  index: number;
+  origin: number;
+  dest: number;
+  from: Point;
+  to: Point;
+  /** Curve control point, so routes bow gently instead of running straight. */
+  control: Point;
+  dep: number;
+  arr: number;
+  arrDelay: number;
+}
+
+export interface RippleLeg extends ModelFlight {
+  carried: number;
+  chainPosition: number;
+}
+
+export interface ReplayModel {
+  day: ReplayDay;
+  sourceIndex: number;
+  /** Projected position per airport index, or null if off the map. */
+  airportPositions: (Point | null)[];
+  /** Flights that flew (not cancelled or diverted) between airports on the map. */
+  flights: ModelFlight[];
+  /** Flights in chains of delay that started at the source airport. */
+  ripple: RippleLeg[];
+  /** Average departure delay over the trailing hour, per airport, per time bin. */
+  airportDelay: Float32Array[];
+  /** Departures counted in each airport's trailing-hour window, per time bin. */
+  airportDepartures: Uint16Array[];
+  start: number;
+  end: number;
+}
+
+export const BIN_MIN = 10;
+/** Alaska and Hawaii are drawn as insets, so routes to them can't be drawn truthfully. */
+const INSET_REGIONS = new Set(["AK", "HI"]);
+const WINDOW_MIN = 60;
+
+/** Quadratic curve between two points, bending to the left of the direction of travel. */
+export function controlPoint(from: Point, to: Point, bend = 0.18): Point {
+  const mx = (from[0] + to[0]) / 2;
+  const my = (from[1] + to[1]) / 2;
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  return [mx - dy * bend, my + dx * bend];
+}
+
+export function pointOnCurve(from: Point, control: Point, to: Point, t: number): Point {
+  const u = 1 - t;
+  return [
+    u * u * from[0] + 2 * u * t * control[0] + t * t * to[0],
+    u * u * from[1] + 2 * u * t * control[1] + t * t * to[1],
+  ];
+}
+
+/** Points along the curve from its start up to progress t (0-1). */
+export function curvePath(from: Point, control: Point, to: Point, t: number, steps = 24): Point[] {
+  const end = Math.max(0, Math.min(1, t));
+  const count = Math.max(2, Math.ceil(steps * end) + 1);
+  return Array.from({ length: count }, (_, i) =>
+    pointOnCurve(from, control, to, (end * i) / (count - 1)),
+  );
+}
+
+/** How far along its flight a plane is at `time` (0-1), or null if not in the air. */
+export function progress(flight: Pick<ModelFlight, "dep" | "arr">, time: number): number | null {
+  if (time < flight.dep || time >= flight.arr || flight.arr <= flight.dep) return null;
+  return (time - flight.dep) / (flight.arr - flight.dep);
+}
+
+export function buildModel(day: ReplayDay): ReplayModel {
+  const f = day.flights;
+  const sourceIndex = day.airports.code.indexOf(day.source_airport);
+  const airportPositions = day.airports.code.map((_, i) =>
+    project(day.airports.lon[i], day.airports.lat[i]),
+  );
+  const inInset = day.airports.region.map((r) => INSET_REGIONS.has(r));
+
+  const flights: ModelFlight[] = [];
+  const byIndex = new Map<number, ModelFlight>();
+  for (let i = 0; i < f.origin.length; i++) {
+    const from = airportPositions[f.origin[i]];
+    const to = airportPositions[f.dest[i]];
+    const dep = f.dep[i];
+    const arr = f.arr[i];
+    if (!from || !to || dep === null || arr === null || f.cancelled[i] || f.diverted[i]) continue;
+    if (inInset[f.origin[i]] || inInset[f.dest[i]]) continue;
+    const flight: ModelFlight = {
+      index: i,
+      origin: f.origin[i],
+      dest: f.dest[i],
+      from,
+      to,
+      control: controlPoint(from, to),
+      dep,
+      arr,
+      arrDelay: f.arr_delay[i] ?? 0,
+    };
+    flights.push(flight);
+    byIndex.set(i, flight);
+  }
+
+  // Chains that started at the source airport and passed delay on at least once.
+  const rippleRoots = new Set<number>();
+  for (let i = 0; i < f.origin.length; i++) {
+    const root = f.chain_root[i];
+    if (root !== null && f.chain_source[i] === sourceIndex && (f.carried[i] ?? 0) > 0) {
+      rippleRoots.add(root);
+    }
+  }
+  const ripple: RippleLeg[] = [];
+  for (let i = 0; i < f.origin.length; i++) {
+    const root = f.chain_root[i];
+    const flight = byIndex.get(i);
+    if (root !== null && rippleRoots.has(root) && flight) {
+      ripple.push({
+        ...flight,
+        carried: f.carried[i] ?? 0,
+        chainPosition: f.chain_position[i] ?? 0,
+      });
+    }
+  }
+
+  const deps = flights.map((x) => x.dep).sort((a, b) => a - b);
+  const arrs = flights.map((x) => x.arr).sort((a, b) => a - b);
+  // Most of the day's activity, skipping a few very early or very late outliers.
+  const start = Math.floor(deps[Math.floor(deps.length * 0.01)] / 60) * 60;
+  const end = Math.ceil(arrs[Math.floor(arrs.length * 0.98)] / 60) * 60;
+
+  const { delay, count } = trailingDepartureDelay(day, start, end);
+  return {
+    day,
+    sourceIndex,
+    airportPositions,
+    flights,
+    ripple,
+    airportDelay: delay,
+    airportDepartures: count,
+    start,
+    end,
+  };
+}
+
+/** Average departure delay over the trailing hour at each airport, in 10-minute bins. */
+export function trailingDepartureDelay(day: ReplayDay, start: number, end: number) {
+  const f = day.flights;
+  const bins = Math.ceil((end - start) / BIN_MIN) + 1;
+  const airports = day.airports.code.length;
+  const sums = Array.from({ length: airports }, () => new Float64Array(bins));
+  const counts = Array.from({ length: airports }, () => new Uint16Array(bins));
+
+  for (let i = 0; i < f.origin.length; i++) {
+    const dep = f.dep[i];
+    const delay = f.dep_delay[i];
+    if (dep === null || delay === null || f.cancelled[i]) continue;
+    // Count this departure in every bin whose trailing window contains it.
+    const first = Math.max(0, Math.ceil((dep - start) / BIN_MIN));
+    const last = Math.min(bins - 1, Math.floor((dep + WINDOW_MIN - start) / BIN_MIN) - 1);
+    for (let b = first; b <= last; b++) {
+      sums[f.origin[i]][b] += Math.max(0, delay);
+      counts[f.origin[i]][b] += 1;
+    }
+  }
+  const delay = sums.map((s, a) =>
+    Float32Array.from(s, (v, b) => (counts[a][b] ? v / counts[a][b] : 0)),
+  );
+  return { delay, count: counts };
+}
+
+export function binAt(model: Pick<ReplayModel, "start">, time: number): number {
+  return Math.max(0, Math.floor((time - model.start) / BIN_MIN));
+}
+
+/** Running totals of delay passed on by the source airport's chains, up to `time`. */
+export function rippleTotals(model: ReplayModel, time: number) {
+  let minutes = 0;
+  const airports = new Set<number>();
+  for (const leg of model.ripple) {
+    if (leg.dep <= time && leg.carried > 0 && leg.origin !== model.sourceIndex) {
+      minutes += leg.carried;
+      airports.add(leg.origin);
+    }
+  }
+  return { minutes, airports: airports.size };
+}
+
+/** Clock label for minutes from local midnight, e.g. 1035 -> "5:15 PM", 1500 -> "1:00 AM +1". */
+export function formatClock(minutes: number): string {
+  const dayOffset = Math.floor(minutes / 1440);
+  const m = ((Math.floor(minutes) % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  const label = `${h % 12 === 0 ? 12 : h % 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  return dayOffset > 0 ? `${label} +${dayOffset}` : dayOffset < 0 ? `${label} −1` : label;
+}
