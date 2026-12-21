@@ -10,9 +10,25 @@ import polars as pl
 
 from ripple_pipeline.paths import PROCESSED_DIR
 
+# Size-adjusted ranking ignores airports with fewer departures than this that day,
+# where one or two very late flights would swamp the average.
+MIN_DEPARTURES_FOR_RATE = 60
 
-def rank_days(chains: pl.DataFrame, top: int = 10) -> pl.DataFrame:
-    """The top days, one row per day, by delay minutes spread from a single airport."""
+RANK_BY = {
+    # Total delay minutes spread: favours big hubs, which have more flights to pass on.
+    "total": "spread_min",
+    # Delay spread per departure at the source: lets smaller airports' worst days show up.
+    "size-adjusted": "spread_per_departure",
+}
+
+
+def rank_days(chains: pl.DataFrame, top: int = 10, by: str = "total") -> pl.DataFrame:
+    """The top days, one row per day, by delay spread from a single airport.
+
+    `by` is "total" (minutes spread) or "size-adjusted" (minutes spread per departure).
+    """
+    if by not in RANK_BY:
+        raise ValueError(f"by must be one of {sorted(RANK_BY)}, got {by!r}")
     roots = chains.select(
         pl.col("flight_id").alias("chain_root_id"), pl.col("flight_date").alias("chain_date")
     )
@@ -43,10 +59,15 @@ def rank_days(chains: pl.DataFrame, top: int = 10) -> pl.DataFrame:
         pl.col("cancelled").mean().alias("us_cancel_share"),
     )
 
-    return (
+    ranked = (
         spread.join(at_source, on=["flight_date", "airport"], how="left")
         .join(national, on="flight_date", how="left")
-        .sort("spread_min", descending=True)
+        .with_columns((pl.col("spread_min") / pl.col("departures")).alias("spread_per_departure"))
+    )
+    if by == "size-adjusted":
+        ranked = ranked.filter(pl.col("departures") >= MIN_DEPARTURES_FOR_RATE)
+    return (
+        ranked.sort(RANK_BY[by], descending=True)
         .unique("flight_date", keep="first", maintain_order=True)  # best airport per day
         .head(top)
     )

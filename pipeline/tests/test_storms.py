@@ -71,3 +71,25 @@ def test_month_key_keeps_ids_apart():
     b = storms._with_month_key(CHAINS.head(1), "2026-08")
     assert a.item(0, "flight_id") != b.item(0, "flight_id")
     assert a.item(0, "chain_root_id") == "2026-07/0"
+
+
+def test_size_adjusted_ranking_uses_spread_per_departure(monkeypatch):
+    monkeypatch.setattr(storms, "MIN_DEPARTURES_FOR_RATE", 1)
+    ranked = storms.rank_days(CHAINS, by="size-adjusted")
+    top = ranked.row(0, named=True)
+    # Day 1: DFW spread 130 min over 2 departures (65 each) beats ATL's 30 over 1.
+    assert top["airport"] == "DFW"
+    assert top["spread_per_departure"] == 65
+
+
+def test_size_adjusted_ranking_skips_tiny_airports(monkeypatch):
+    monkeypatch.setattr(storms, "MIN_DEPARTURES_FOR_RATE", 2)
+    airports = storms.rank_days(CHAINS, by="size-adjusted").get_column("airport").to_list()
+    assert airports == ["DFW", "ORD"]
+
+
+def test_rank_days_rejects_unknown_ordering():
+    import pytest
+
+    with pytest.raises(ValueError):
+        storms.rank_days(CHAINS, by="loudest")
