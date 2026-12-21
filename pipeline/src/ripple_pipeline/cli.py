@@ -2,7 +2,7 @@ import argparse
 
 import polars as pl
 
-from ripple_pipeline import airports, bts
+from ripple_pipeline import airports, bts, chains
 from ripple_pipeline.paths import PROCESSED_DIR
 
 
@@ -15,11 +15,19 @@ def main() -> None:
 
     commands.add_parser("airports", help="build airport locations and time zones")
 
+    chain_cmd = commands.add_parser("chains", help="trace delay chains through aircraft")
+    chain_cmd.add_argument("months", nargs="+", help="months to process, as YYYY-MM")
+
     args = parser.parse_args()
     if args.command == "flights":
         for value in args.months:
             year, month = (int(part) for part in value.split("-"))
             path = bts.process_month(year, month)
+            print(f"{value}: saved {path}")
+    elif args.command == "chains":
+        for value in args.months:
+            year, month = (int(part) for part in value.split("-"))
+            path = chains.process_month(year, month)
             print(f"{value}: saved {path}")
     elif args.command == "airports":
         path = airports.build()
