@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // Preview images read replay data from disk, so ship those files with them.
+  outputFileTracingIncludes: {
+    "/opengraph-image": ["./public/replay/*.json"],
+    "/replay/[date]/opengraph-image": ["./public/replay/*.json"],
+  },
   turbopack: {
     rules: {
       "*.css": {

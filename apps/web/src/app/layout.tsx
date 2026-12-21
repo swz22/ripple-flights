@@ -13,8 +13,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://ripple-flights.vercel.app"),
   title: "Ripple",
   description: "See how US flight delays start, spread and ripple across the country.",
+  openGraph: { siteName: "Ripple", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
