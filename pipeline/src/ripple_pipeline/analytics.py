@@ -91,7 +91,7 @@ def best_hours(cells: list[dict], top: int = 3) -> list[dict]:
         .agg(pl.col("flights").sum(), pl.col("late").sum())
         .filter(pl.col("flights") >= MIN_FLIGHTS * 7)
         .with_columns((pl.col("late") / pl.col("flights")).round(4).alias("late_share"))
-        .sort("late_share")
+        .sort(["late_share", "hour"])
     )
     return by_hour.select("hour", "late_share", "flights").head(top).to_dicts()
 
@@ -128,12 +128,13 @@ def routes(df: pl.DataFrame, top: int = 10) -> dict:
             _share(pl.col("cancelled")).alias("cancel_share"),
             pl.col("dep_delay").filter(FLOWN).ge(15).mean().round(4).alias("late_share"),
         )
-        .sort("flights", descending=True)
+        # Ties break alphabetically so every run writes identical files.
+        .sort(["flights", "dest"], descending=[True, False])
     )
     busiest = by_dest.head(top)
     worst = (
         by_dest.filter(pl.col("flights") >= MIN_ROUTE_FLIGHTS)
-        .sort("late_share", descending=True)
+        .sort(["late_share", "dest"], descending=[True, False])
         .head(5)
     )
     return {"busiest": busiest.to_dicts(), "least_reliable": worst.to_dicts()}
@@ -149,7 +150,7 @@ def spread_from(chains: pl.DataFrame, airport: str, top: int = 5) -> dict:
     receivers = (
         passed.group_by("origin")
         .agg(pl.col("carried").sum().alias("minutes"))
-        .sort("minutes", descending=True)
+        .sort(["minutes", "origin"], descending=[True, False])
         .head(top)
         .rename({"origin": "airport"})
     )
@@ -214,7 +215,7 @@ def airlines(flights: pl.DataFrame, chains: pl.DataFrame) -> list[dict]:
         base.join(carry, on="airline", how="left")
         .with_columns(pl.col("airline").replace_strict(AIRLINE_NAMES, default=None).alias("name"))
         .with_columns(pl.coalesce("name", "airline").alias("name"))
-        .sort("on_time_share", descending=True)
+        .sort(["on_time_share", "airline"], descending=[True, False])
         .to_dicts()
     )
 
@@ -227,7 +228,7 @@ def top_spreaders(chains: pl.DataFrame, top: int = 10) -> list[dict]:
         )
         .group_by(pl.col("chain_source_airport").alias("airport"))
         .agg(pl.col("carried").sum().alias("minutes"))
-        .sort("minutes", descending=True)
+        .sort(["minutes", "airport"], descending=[True, False])
         .head(top)
         .to_dicts()
     )
@@ -244,9 +245,13 @@ def build(out_dir: Path = OUT_DIR) -> list[Path]:
     flights = chains  # chain files hold every flight, plus the chain columns
     airports = pl.read_parquet(PROCESSED_DIR / "airports.parquet")
 
-    busiest = (flights.group_by("origin").len().sort("len", descending=True).head(TOP_AIRPORTS))[
-        "origin"
-    ].to_list()
+    busiest = (
+        flights.group_by("origin")
+        .len()
+        .sort(["len", "origin"], descending=[True, False])
+        .head(TOP_AIRPORTS)["origin"]
+        .to_list()
+    )
     info = {
         r["code"]: {"name": r["name"], "city": r["city"], "region": r["region"]}
         for r in airports.filter(pl.col("code").is_in(busiest)).to_dicts()
