@@ -3,7 +3,7 @@ from datetime import date
 
 import polars as pl
 
-from ripple_pipeline import airports, bts, chains, export, storms
+from ripple_pipeline import airports, analytics, bts, chains, export, storms
 from ripple_pipeline.paths import PROCESSED_DIR
 
 
@@ -34,6 +34,8 @@ def main() -> None:
 
     commands.add_parser("export-all", help="export every curated replay day and the index")
 
+    commands.add_parser("analytics", help="write airport and Explore summaries for the website")
+
     args = parser.parse_args()
     if args.command == "flights":
         for value in args.months:
@@ -57,6 +59,10 @@ def main() -> None:
     elif args.command == "export-all":
         for path in export.export_all():
             print(f"saved {path} ({path.stat().st_size / 1024:,.0f} KB)")
+    elif args.command == "analytics":
+        paths = analytics.build()
+        size = sum(p.stat().st_size for p in paths) / 1024
+        print(f"saved {len(paths)} files to {analytics.OUT_DIR} ({size:,.0f} KB)")
     elif args.command == "airports":
         path = airports.build()
         print(f"saved {path}")

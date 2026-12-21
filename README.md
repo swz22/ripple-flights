@@ -31,6 +31,7 @@ uv run ripple-pipeline storms --top 10     # rank days by how far one airport's 
 uv run ripple-pipeline storms --by size-adjusted  # same, per departure, so smaller airports show up
 uv run ripple-pipeline export 2026-06-07 DFW  # write a replay day for the website
 uv run ripple-pipeline export-all         # write every curated day (see replay_days.py) and the index
+uv run ripple-pipeline analytics          # airport and Explore summaries for the website
 ```
 
 Working files land in `data/` (not committed). Exported replay days go to `apps/web/public/replay/` and are committed, so the site needs no backend for them.
