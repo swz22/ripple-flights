@@ -230,6 +230,24 @@ export function rippleTotals(model: ReplayModel, time: number) {
   return { minutes, airports: airports.size };
 }
 
+/** Airports that received the most delay from the source airport's chains, up to `time`. */
+export function topAirportsHit(model: ReplayModel, time: number, limit = 5) {
+  const minutes = new Map<number, number>();
+  for (const leg of model.ripple) {
+    if (leg.dep <= time && leg.carried > 0 && leg.origin !== model.sourceIndex) {
+      minutes.set(leg.origin, (minutes.get(leg.origin) ?? 0) + leg.carried);
+    }
+  }
+  return [...minutes.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([index, total]) => ({
+      code: model.day.airports.code[index],
+      city: model.day.airports.city[index],
+      minutes: total,
+    }));
+}
+
 /** Clock label for minutes from local midnight, e.g. 1035 -> "5:15 PM", 1500 -> "1:00 AM +1". */
 export function formatClock(minutes: number): string {
   const dayOffset = Math.floor(minutes / 1440);

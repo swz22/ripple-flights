@@ -9,9 +9,12 @@ import {
   progress,
   type ReplayModel,
   rippleTotals,
+  topAirportsHit,
 } from "@/lib/replay/model";
 import type { ReplayDay } from "@/lib/replay/types";
 import { ChainPanel } from "./chain-panel";
+import { ImpactList } from "./impact-list";
+import { Legend } from "./legend";
 import { Timeline } from "./timeline";
 import { usePlayback } from "./use-playback";
 
@@ -100,7 +103,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
   const stats = useMemo(() => {
     let airborne = 0;
     for (const f of model.flights) if (progress(f, time) !== null) airborne++;
-    return { airborne, ...rippleTotals(model, time) };
+    return { airborne, ...rippleTotals(model, time), top: topAirportsHit(model, time) };
   }, [model, time]);
 
   return (
@@ -111,6 +114,12 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         selected={detail ? detail.legs.map((l) => l.index) : null}
         onSelect={setSelectedFlight}
       />
+      {!detail && (
+        <div className="pointer-events-none absolute top-8 right-8 hidden space-y-6 lg:block">
+          <Legend sourceAirport={day.source_airport} />
+          <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
+        </div>
+      )}
       {detail && (
         <ChainPanel detail={detail} timeZoneLabel={timeZoneLabel(day)} onClose={closePanel} />
       )}

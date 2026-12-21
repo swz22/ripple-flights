@@ -11,6 +11,7 @@ import {
   progress,
   rippleTotals,
   sliceCurve,
+  topAirportsHit,
 } from "./model";
 import type { ReplayDay } from "./types";
 
@@ -132,6 +133,11 @@ describe("buildModel", () => {
     // DFW's late departure at 11:30 counts until 12:30, then drops out.
     expect(model.airportDelay[dfw][binAt(model, 700)]).toBe(90);
     expect(model.airportDepartures[dfw][binAt(model, 760)]).toBe(0);
+  });
+
+  it("ranks the airports that received the most delay so far", () => {
+    expect(topAirportsHit(model, 700)).toEqual([]);
+    expect(topAirportsHit(model, 850)).toEqual([{ code: "DEN", city: "Denver", minutes: 60 }]);
   });
 
   it("totals delay passed on, as it happens", () => {
