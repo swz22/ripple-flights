@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** Simulated minutes that pass per real second, at 1x speed. */
-export const MINUTES_PER_SECOND = 18;
+export const MINUTES_PER_SECOND = 30;
 
 /** Animation clock: advances `time` from start to end while playing. */
 export function usePlayback(start: number, end: number) {
