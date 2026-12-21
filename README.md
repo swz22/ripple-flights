@@ -27,6 +27,7 @@ cd pipeline
 uv run ripple-pipeline flights 2026-07    # download and clean one month of BTS data
 uv run ripple-pipeline airports            # airport locations and time zones
 uv run ripple-pipeline chains 2026-07     # trace delays passed between flights on the same plane
+uv run ripple-pipeline storms --top 10     # rank days by how far one airport's delays spread
 ```
 
 Files land in `data/` (not committed).
