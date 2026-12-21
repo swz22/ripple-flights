@@ -52,12 +52,15 @@ const INSET_REGIONS = new Set(["AK", "HI"]);
 const WINDOW_MIN = 60;
 
 /** Quadratic curve between two points, bending to the left of the direction of travel. */
-export function controlPoint(from: Point, to: Point, bend = 0.18): Point {
+export function controlPoint(from: Point, to: Point, bend = 0.16): Point {
   const mx = (from[0] + to[0]) / 2;
   const my = (from[1] + to[1]) / 2;
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
-  return [mx - dy * bend, my + dx * bend];
+  // Long routes bend less, so coast-to-coast curves don't swing out over the ocean.
+  const length = Math.hypot(dx, dy);
+  const k = bend * Math.min(1, 220 / Math.max(length, 1));
+  return [mx - dy * k, my + dx * k];
 }
 
 export const CURVE_STEPS = 24;

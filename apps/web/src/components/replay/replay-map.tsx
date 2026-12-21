@@ -32,9 +32,11 @@ const VIEW = new OrthographicView({ id: "map", controller: false });
 const CARTESIAN = COORDINATE_SYSTEM.CARTESIAN;
 
 /** How long a ripple trail stays bright after the plane lands, in minutes. */
-const TRAIL_FADE_MIN = 150;
+const TRAIL_FADE_MIN = 120;
 /** Faint permanent trace, so the day's whole fan-out stays visible. */
-const TRAIL_FLOOR_ALPHA = 36;
+const TRAIL_FLOOR_ALPHA = 22;
+/** Ripple legs that passed on less than this are drawn faintly, so big chains stand out. */
+const MINOR_CARRIED_MIN = 15;
 
 /** Zoom that fits the whole map inside the container with a small margin. */
 function useFitZoom() {
@@ -46,7 +48,7 @@ function useFitZoom() {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       if (width && height) {
-        setZoom(Math.log2(Math.min(width / MAP_WIDTH, height / MAP_HEIGHT) * 0.94));
+        setZoom(Math.log2(Math.min(width / MAP_WIDTH, height / MAP_HEIGHT) * 0.96));
       }
     });
     observer.observe(el);
@@ -109,7 +111,7 @@ function planesAt(flights: ModelFlight[], time: number, dimmed: boolean): Plane[
     planes.push({
       index: f.index,
       position: pointOnCurve(f.from, f.control, f.to, t),
-      color: dim(delayColor(f.arrDelay, late ? 235 : 110), dimmed),
+      color: dim(delayColor(f.arrDelay, late ? 235 : 105), dimmed),
     });
   }
   return planes;
@@ -121,12 +123,15 @@ function trailsAt(ripple: RippleLeg[], time: number, dimmed: boolean): Trail[] {
     if (time < leg.dep) continue;
     const flown = time >= leg.arr ? 1 : (time - leg.dep) / (leg.arr - leg.dep);
     const sinceLanding = Math.max(0, time - leg.arr);
-    const alpha = Math.max(TRAIL_FLOOR_ALPHA, 230 * (1 - sinceLanding / TRAIL_FADE_MIN));
+    const minor = leg.chainPosition > 0 && leg.carried < MINOR_CARRIED_MIN;
+    const peak = minor ? 90 : 230;
+    const floor = minor ? 10 : TRAIL_FLOOR_ALPHA;
+    const alpha = Math.max(floor, peak * (1 - sinceLanding / TRAIL_FADE_MIN));
     trails.push({
       index: leg.index,
       path: sliceCurve(leg.curve, flown),
       color: dim(delayColor(Math.max(leg.arrDelay, leg.carried), alpha), dimmed),
-      width: 1 + Math.min(2, leg.carried / 60),
+      width: minor ? 0.8 : 1 + Math.min(2, leg.carried / 60),
     });
   }
   return trails;
