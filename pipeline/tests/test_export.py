@@ -3,7 +3,16 @@ from datetime import date
 import polars as pl
 
 from ripple_pipeline import chains, export
-from tests.test_chains import flight
+from tests.test_chains import flight as chain_flight
+
+NO_CAUSES = dict.fromkeys(
+    ["carrier_delay", "weather_delay", "nas_delay", "late_aircraft_delay", "security_delay"]
+)
+
+
+def flight(**overrides):
+    return chain_flight(**{**NO_CAUSES, **overrides})
+
 
 AIRPORTS = pl.DataFrame(
     {
@@ -32,7 +41,7 @@ def day_chains() -> pl.DataFrame:
             dep_delay=0,
             arr_delay=0,
         ),
-        flight(flight_number="1", dep_delay=95, arr_delay=90),
+        flight(flight_number="1", dep_delay=95, arr_delay=90, weather_delay=90),
         flight(
             flight_number="2",
             origin="DEN",
@@ -76,3 +85,16 @@ def test_build_day_summary_counts_spread_from_source():
     assert summary["spread_flights"] == 1
     assert summary["spread_airports"] == 1
     assert summary["spread_min"] > 0
+
+
+def test_build_day_reports_delay_causes_at_source():
+    causes = export.build_day(day_chains(), AIRPORTS, DAY, "DFW")["summary"]["source_causes"]
+    assert set(causes) == {"airline", "weather", "air_traffic", "late_aircraft", "security"}
+    # The DFW flight's 90 minutes were all reported as weather.
+    assert causes["weather"] == 1.0
+
+
+def test_replay_day_titles_read_naturally():
+    from ripple_pipeline.replay_days import REPLAY_DAYS
+
+    assert REPLAY_DAYS[0].title == "Dallas/Fort Worth, June 7, 2026"

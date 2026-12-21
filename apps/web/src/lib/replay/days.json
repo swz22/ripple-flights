@@ -1,0 +1,132 @@
+[
+  {
+    "airport": "DFW",
+    "place": "Dallas/Fort Worth",
+    "kicker": "The widest spread of 2026: delay from DFW reached 141 other airports.",
+    "date": "2026-06-07",
+    "title": "Dallas/Fort Worth, June 7, 2026",
+    "summary": {
+      "flights": 20805,
+      "airports": 345,
+      "spread_min": 27719,
+      "spread_airports": 141,
+      "spread_flights": 346,
+      "source_departures": 945,
+      "source_late_share": 0.83,
+      "source_cancel_share": 0.201,
+      "us_late_share": 0.324,
+      "us_cancel_share": 0.024,
+      "source_causes": {
+        "airline": 0.145,
+        "weather": 0.25,
+        "air_traffic": 0.089,
+        "late_aircraft": 0.516,
+        "security": 0.0
+      }
+    }
+  },
+  {
+    "airport": "DFW",
+    "place": "Dallas/Fort Worth",
+    "kicker": "The most delay passed on from one airport in 2026, with over a third of DFW departures cancelled.",
+    "date": "2026-06-19",
+    "title": "Dallas/Fort Worth, June 19, 2026",
+    "summary": {
+      "flights": 21143,
+      "airports": 348,
+      "spread_min": 28855,
+      "spread_airports": 100,
+      "spread_flights": 219,
+      "source_departures": 953,
+      "source_late_share": 0.885,
+      "source_cancel_share": 0.362,
+      "us_late_share": 0.366,
+      "us_cancel_share": 0.058,
+      "source_causes": {
+        "airline": 0.079,
+        "weather": 0.271,
+        "air_traffic": 0.211,
+        "late_aircraft": 0.439,
+        "security": 0.0
+      }
+    }
+  },
+  {
+    "airport": "ORD",
+    "place": "Chicago O'Hare",
+    "kicker": "A bad day everywhere: more than half of all US flights arrived late.",
+    "date": "2026-03-16",
+    "title": "Chicago O'Hare, March 16, 2026",
+    "summary": {
+      "flights": 20678,
+      "airports": 339,
+      "spread_min": 24952,
+      "spread_airports": 114,
+      "spread_flights": 271,
+      "source_departures": 1038,
+      "source_late_share": 0.789,
+      "source_cancel_share": 0.234,
+      "us_late_share": 0.554,
+      "us_cancel_share": 0.196,
+      "source_causes": {
+        "airline": 0.261,
+        "weather": 0.174,
+        "air_traffic": 0.252,
+        "late_aircraft": 0.312,
+        "security": 0.0
+      }
+    }
+  },
+  {
+    "airport": "MDW",
+    "place": "Chicago Midway",
+    "kicker": "The most delay passed on per departure of any airport in 2026, mostly by late planes rather than weather.",
+    "date": "2026-08-01",
+    "title": "Chicago Midway, August 1, 2026",
+    "summary": {
+      "flights": 19000,
+      "airports": 350,
+      "spread_min": 15480,
+      "spread_airports": 56,
+      "spread_flights": 146,
+      "source_departures": 194,
+      "source_late_share": 0.818,
+      "source_cancel_share": 0.01,
+      "us_late_share": 0.295,
+      "us_cancel_share": 0.01,
+      "source_causes": {
+        "airline": 0.272,
+        "weather": 0.121,
+        "air_traffic": 0.044,
+        "late_aircraft": 0.561,
+        "security": 0.002
+      }
+    }
+  },
+  {
+    "airport": "STL",
+    "place": "St. Louis",
+    "kicker": "A mid-sized airport whose delays still reached 49 others.",
+    "date": "2026-05-18",
+    "title": "St. Louis, May 18, 2026",
+    "summary": {
+      "flights": 20641,
+      "airports": 338,
+      "spread_min": 12862,
+      "spread_airports": 49,
+      "spread_flights": 105,
+      "source_departures": 181,
+      "source_late_share": 0.685,
+      "source_cancel_share": 0.072,
+      "us_late_share": 0.316,
+      "us_cancel_share": 0.017,
+      "source_causes": {
+        "airline": 0.152,
+        "weather": 0.143,
+        "air_traffic": 0.091,
+        "late_aircraft": 0.613,
+        "security": 0.0
+      }
+    }
+  }
+]

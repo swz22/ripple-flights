@@ -5,6 +5,7 @@ which keeps the file small. Times are minutes from midnight at the source airpor
 """
 
 import json
+from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -12,8 +13,19 @@ from zoneinfo import ZoneInfo
 import polars as pl
 
 from ripple_pipeline.paths import PROCESSED_DIR, REPO_ROOT
+from ripple_pipeline.replay_days import REPLAY_DAYS, ReplayDayConfig
 
 REPLAY_DIR = REPO_ROOT / "apps" / "web" / "public" / "replay"
+INDEX_PATH = REPO_ROOT / "apps" / "web" / "src" / "lib" / "replay" / "days.json"
+
+# BTS delay cause columns -> labels used on the site.
+CAUSES = {
+    "carrier_delay": "airline",
+    "weather_delay": "weather",
+    "nas_delay": "air_traffic",
+    "late_aircraft_delay": "late_aircraft",
+    "security_delay": "security",
+}
 FORMAT_VERSION = 1
 
 FLIGHT_FIELDS = [
@@ -103,6 +115,8 @@ def build_day(chains: pl.DataFrame, airports: pl.DataFrame, day: date, source_ai
         & pl.col("chain_root_id").is_in(flights.get_column("flight_id").implode())
     )
     at_source = flights.filter(pl.col("origin") == source_airport)
+    cause_minutes = {label: int(at_source[col].sum() or 0) for col, label in CAUSES.items()}
+    cause_total = sum(cause_minutes.values()) or 1
 
     return {
         "version": FORMAT_VERSION,
@@ -121,6 +135,8 @@ def build_day(chains: pl.DataFrame, airports: pl.DataFrame, day: date, source_ai
             "source_cancel_share": round(float(at_source["cancelled"].mean() or 0), 3),
             "us_late_share": round(float((flights["arr_delay"] >= 15).mean() or 0), 3),
             "us_cancel_share": round(float(flights["cancelled"].mean() or 0), 3),
+            # Share of delay minutes at the source airport, by the airlines' reported cause.
+            "source_causes": {k: round(v / cause_total, 3) for k, v in cause_minutes.items()},
         },
         "airports": {
             "code": airport_rows["code"].to_list(),
@@ -143,3 +159,21 @@ def export_day(day: date, source_airport: str, out_dir: Path = REPLAY_DIR) -> Pa
     out = out_dir / f"{day.isoformat()}.json"
     out.write_text(json.dumps(payload, separators=(",", ":")))
     return out
+
+
+def export_all(days: list[ReplayDayConfig] = REPLAY_DAYS) -> list[Path]:
+    """Export every curated day, plus the index the website uses to list them."""
+    paths = [export_day(d.day, d.airport) for d in days]
+    index = []
+    for config, path in zip(days, paths, strict=True):
+        summary = json.loads(path.read_text())["summary"]
+        index.append(
+            {
+                **{k: v for k, v in asdict(config).items() if k != "day"},
+                "date": config.day.isoformat(),
+                "title": config.title,
+                "summary": summary,
+            }
+        )
+    INDEX_PATH.write_text(json.dumps(index, indent=2) + "\n")
+    return [*paths, INDEX_PATH]

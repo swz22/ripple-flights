@@ -32,6 +32,8 @@ def main() -> None:
     export_cmd.add_argument("day", help="day to export, as YYYY-MM-DD")
     export_cmd.add_argument("airport", help="source airport code, e.g. DFW")
 
+    commands.add_parser("export-all", help="export every curated replay day and the index")
+
     args = parser.parse_args()
     if args.command == "flights":
         for value in args.months:
@@ -52,6 +54,9 @@ def main() -> None:
     elif args.command == "export":
         path = export.export_day(date.fromisoformat(args.day), args.airport.upper())
         print(f"saved {path} ({path.stat().st_size / 1024:,.0f} KB)")
+    elif args.command == "export-all":
+        for path in export.export_all():
+            print(f"saved {path} ({path.stat().st_size / 1024:,.0f} KB)")
     elif args.command == "airports":
         path = airports.build()
         print(f"saved {path}")
