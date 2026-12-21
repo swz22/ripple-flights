@@ -89,28 +89,34 @@ interface AirportDot {
   active: boolean;
 }
 
-const staticLayers = [
-  new GeoJsonLayer({
-    id: "land",
-    data: NATION,
-    coordinateSystem: CARTESIAN,
-    filled: true,
-    stroked: true,
-    getFillColor: [14, 22, 40, 255],
-    getLineColor: [74, 96, 140, 190],
-    lineWidthUnits: "pixels",
-    getLineWidth: 1,
-  }),
-  new PathLayer<number[][]>({
-    id: "state-borders",
-    data: (STATE_BORDERS as MultiLineString).coordinates,
-    coordinateSystem: CARTESIAN,
-    getPath: (path) => path as [number, number][],
-    getColor: [58, 76, 112, 120],
-    widthUnits: "pixels",
-    getWidth: 0.6,
-  }),
-];
+/**
+ * Land and state borders. Built per map, because a deck.gl layer can only belong to one
+ * map: Next.js keeps the previous day's page alive (hidden) when switching days.
+ */
+function baseLayers() {
+  return [
+    new GeoJsonLayer({
+      id: "land",
+      data: NATION,
+      coordinateSystem: CARTESIAN,
+      filled: true,
+      stroked: true,
+      getFillColor: [14, 22, 40, 255],
+      getLineColor: [74, 96, 140, 190],
+      lineWidthUnits: "pixels",
+      getLineWidth: 1,
+    }),
+    new PathLayer<number[][]>({
+      id: "state-borders",
+      data: (STATE_BORDERS as MultiLineString).coordinates,
+      coordinateSystem: CARTESIAN,
+      getPath: (path) => path as [number, number][],
+      getColor: [58, 76, 112, 120],
+      widthUnits: "pixels",
+      getWidth: 0.6,
+    }),
+  ];
+}
 
 const dim = (color: RGBA, on: boolean): RGBA =>
   on ? [color[0], color[1], color[2], Math.round(color[3] * 0.25)] : color;
@@ -172,6 +178,7 @@ interface ReplayMapProps {
 export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   const { ref, zoom } = useFitZoom();
   const reducedMotion = usePrefersReducedMotion();
+  const base = useMemo(baseLayers, []);
 
   const highlight = useMemo(() => {
     if (!selected) return [];
@@ -188,7 +195,7 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
     // A steady ring instead of a pulsing one when reduced motion is requested.
     const pulse = reducedMotion ? 0.35 : (time % 30) / 30;
     return [
-      ...staticLayers,
+      ...base,
       new ScatterplotLayer<AirportDot>({
         id: "airport-glow",
         data: airports.filter((a) => a.active && a.delay >= 15),
@@ -263,12 +270,12 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
         updateTriggers: { getPosition: time, getFillColor: [time, dimmed] },
       }),
     ];
-  }, [model, time, selected, highlight, reducedMotion]);
+  }, [model, time, selected, highlight, reducedMotion, base]);
 
   return (
     <div
       ref={ref}
-      className="absolute inset-x-0 top-36 h-64 sm:top-32 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
+      className="absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
     >
       <DeckGL
         views={VIEW}

@@ -21,10 +21,18 @@ def main() -> None:
 
     storm_cmd = commands.add_parser("storms", help="rank days by how far delays spread")
     storm_cmd.add_argument("--top", type=int, default=10, help="how many days to show")
+    storm_cmd.add_argument(
+        "--by",
+        choices=sorted(storms.RANK_BY),
+        default="total",
+        help="total minutes spread, or minutes spread per departure at the source",
+    )
 
     export_cmd = commands.add_parser("export", help="export one day for the website's replay")
     export_cmd.add_argument("day", help="day to export, as YYYY-MM-DD")
     export_cmd.add_argument("airport", help="source airport code, e.g. DFW")
+
+    commands.add_parser("export-all", help="export every curated replay day and the index")
 
     args = parser.parse_args()
     if args.command == "flights":
@@ -38,14 +46,17 @@ def main() -> None:
             path = chains.process_month(year, month)
             print(f"{value}: saved {path}")
     elif args.command == "storms":
-        ranked = storms.rank_days(storms.load_all_chains(), top=args.top)
-        out = PROCESSED_DIR / "storm_days.parquet"
+        ranked = storms.rank_days(storms.load_all_chains(), top=args.top, by=args.by)
+        out = PROCESSED_DIR / f"storm_days_{args.by}.parquet"
         ranked.write_parquet(out)
         _print_storm_days(ranked)
         print(f"saved {out}")
     elif args.command == "export":
         path = export.export_day(date.fromisoformat(args.day), args.airport.upper())
         print(f"saved {path} ({path.stat().st_size / 1024:,.0f} KB)")
+    elif args.command == "export-all":
+        for path in export.export_all():
+            print(f"saved {path} ({path.stat().st_size / 1024:,.0f} KB)")
     elif args.command == "airports":
         path = airports.build()
         print(f"saved {path}")
@@ -71,12 +82,14 @@ if __name__ == "__main__":
 
 def _print_storm_days(ranked: pl.DataFrame) -> None:
     print(
-        f"{'date':<11} {'source':<6} {'spread min':>10} {'airports':>8} {'late at src':>11} "
+        f"{'date':<11} {'source':<6} {'spread min':>10} {'per dep':>7} {'airports':>8} "
+        f"{'late at src':>11} "
         f"{'cxl at src':>10} {'US late':>7} {'US cxl':>6}"
     )
     for r in ranked.iter_rows(named=True):
         print(
             f"{r['flight_date']!s:<11} {r['airport']:<6} {r['spread_min']:>10,} "
-            f"{r['airports_reached']:>8} {r['late_share']:>11.0%} {r['cancel_share']:>10.0%} "
+            f"{r['spread_per_departure']:>7.1f} {r['airports_reached']:>8} "
+            f"{r['late_share']:>11.0%} {r['cancel_share']:>10.0%} "
             f"{r['us_late_share']:>7.0%} {r['us_cancel_share']:>6.0%}"
         )
