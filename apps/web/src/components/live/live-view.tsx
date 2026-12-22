@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
 import { mergeAreas } from "@/lib/live/merge";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
@@ -41,6 +41,7 @@ export function LiveView({ airportPages }: LiveViewProps) {
   const planes = useMemo(() => mergeAreas(aircraft.areas.values()), [aircraft.areas]);
   const newest = Math.max(0, ...[...aircraft.areas.values()].map((a) => a.fetchedAt));
   const [focus, setFocus] = useState<Focus | null>(null);
+  const mapRef = useRef<HTMLElement>(null);
   const focusAirport = useCallback(
     (code: string) => {
       const event = airports.data?.events.find((e) => e.code === code);
@@ -48,6 +49,14 @@ export function LiveView({ airportPages }: LiveViewProps) {
     },
     [airports.data],
   );
+  /** From the list: bring the map into view (on phones it's above), then zoom. */
+  const showOnMap = (code: string) => {
+    const map = mapRef.current;
+    if (map && map.getBoundingClientRect().top < 0) {
+      map.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    focusAirport(code);
+  };
   const events = airports.data?.events ?? [];
   const affected = new Set(events.map((e) => e.code)).size;
 
@@ -76,6 +85,7 @@ export function LiveView({ airportPages }: LiveViewProps) {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
           <section
+            ref={mapRef}
             aria-label="Map of aircraft and airport delays"
             className="relative aspect-[975/640] overflow-hidden rounded-2xl border border-white/10 bg-[#070c18]"
           >
@@ -157,6 +167,13 @@ export function LiveView({ airportPages }: LiveViewProps) {
                         .join(" · ")
                         .replace(/^./, (c) => c.toUpperCase())}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => showOnMap(e.code)}
+                      className="mt-2 text-xs text-sky-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-sky-300"
+                    >
+                      Show on map
+                    </button>
                   </li>
                 );
               })}
