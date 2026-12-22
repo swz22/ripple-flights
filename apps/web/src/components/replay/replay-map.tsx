@@ -1,13 +1,16 @@
 "use client";
 
-import { COORDINATE_SYSTEM, OrthographicView, type PickingInfo } from "@deck.gl/core";
-import { GeoJsonLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
+import type { PickingInfo } from "@deck.gl/core";
+import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
-import type { MultiLineString } from "geojson";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { feature, mesh } from "topojson-client";
-import type { GeometryCollection, Topology } from "topojson-specification";
-import statesTopology from "us-atlas/states-albers-10m.json";
+import { useMemo } from "react";
+import {
+  baseLayers,
+  CARTESIAN,
+  MAP_VIEW,
+  useFitZoom,
+  usePrefersReducedMotion,
+} from "@/components/map/us-base";
 import { delayColor, type RGBA } from "@/lib/replay/colors";
 import {
   binAt,
@@ -21,54 +24,12 @@ import {
 } from "@/lib/replay/model";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/replay/projection";
 
-const topology = statesTopology as unknown as Topology<{
-  states: GeometryCollection;
-  nation: GeometryCollection;
-}>;
-const NATION = feature(topology, topology.objects.nation);
-const STATE_BORDERS = mesh(topology, topology.objects.states, (a, b) => a !== b);
-
-const VIEW = new OrthographicView({ id: "map", controller: false });
-const CARTESIAN = COORDINATE_SYSTEM.CARTESIAN;
-
 /** How long a ripple trail stays bright after the plane lands, in minutes. */
 const TRAIL_FADE_MIN = 120;
 /** Faint permanent trace, so the day's whole fan-out stays visible. */
 const TRAIL_FLOOR_ALPHA = 22;
 /** Ripple legs that passed on less than this are drawn faintly, so big chains stand out. */
 const MINOR_CARRIED_MIN = 15;
-
-/** True when the visitor has asked their device to reduce motion. */
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(query.matches);
-    const onChange = () => setReduced(query.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-  return reduced;
-}
-
-/** Zoom that fits the whole map inside the container with a small margin. */
-function useFitZoom() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      if (width && height) {
-        setZoom(Math.log2(Math.min(width / MAP_WIDTH, height / MAP_HEIGHT) * 0.96));
-      }
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, zoom };
-}
 
 interface Plane {
   index: number;
@@ -87,35 +48,6 @@ interface AirportDot {
   position: [number, number];
   delay: number;
   active: boolean;
-}
-
-/**
- * Land and state borders. Built per map, because a deck.gl layer can only belong to one
- * map: Next.js keeps the previous day's page alive (hidden) when switching days.
- */
-function baseLayers() {
-  return [
-    new GeoJsonLayer({
-      id: "land",
-      data: NATION,
-      coordinateSystem: CARTESIAN,
-      filled: true,
-      stroked: true,
-      getFillColor: [14, 22, 40, 255],
-      getLineColor: [74, 96, 140, 190],
-      lineWidthUnits: "pixels",
-      getLineWidth: 1,
-    }),
-    new PathLayer<number[][]>({
-      id: "state-borders",
-      data: (STATE_BORDERS as MultiLineString).coordinates,
-      coordinateSystem: CARTESIAN,
-      getPath: (path) => path as [number, number][],
-      getColor: [58, 76, 112, 120],
-      widthUnits: "pixels",
-      getWidth: 0.6,
-    }),
-  ];
 }
 
 const dim = (color: RGBA, on: boolean): RGBA =>
@@ -278,7 +210,7 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
       className="absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
     >
       <DeckGL
-        views={VIEW}
+        views={MAP_VIEW}
         initialViewState={{ target: [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0], zoom }}
         layers={layers}
         pickingRadius={8}
