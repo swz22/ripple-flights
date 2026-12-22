@@ -1,0 +1,33 @@
+[
+  {
+    "airportId": "SLC",
+    "groundStop": null,
+    "groundDelay": {
+      "airportId": "SLC",
+      "impactingCondition": "other",
+      "avgDelay": 31.0,
+      "maxDelay": 109,
+      "startTime": "2026-12-22T14:00:00Z",
+      "endTime": "2026-12-22T20:59:00Z"
+    },
+    "airportClosure": null,
+    "arrivalDelay": null,
+    "departureDelay": null,
+    "airportLongName": "Salt Lake City International",
+    "latitude": "40.7899",
+    "longitude": "-111.9791"
+  },
+  {
+    "airportId": "SNA",
+    "groundStop": null,
+    "groundDelay": null,
+    "arrivalDelay": null,
+    "departureDelay": null,
+    "airportLongName": "John Wayne Airport-Orange County",
+    "latitude": "33.6763",
+    "longitude": "-117.8674",
+    "airportClosure": {
+      "notamNumber": "example"
+    }
+  }
+]
