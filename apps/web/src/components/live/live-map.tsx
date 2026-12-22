@@ -11,6 +11,7 @@ import {
   usePrefersReducedMotion,
 } from "@/components/map/us-base";
 import { AIRPORT_PLACES } from "@/lib/analytics/data";
+import { declutter } from "@/lib/live/declutter";
 import { type AirportEvent, EVENT_LABELS } from "@/lib/live/faa";
 import type { LivePlane } from "@/lib/live/merge";
 import { deadReckon, screenAngle } from "@/lib/live/motion";
@@ -140,6 +141,8 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     return [...byCode.values()];
   }, [events]);
 
+  const flagged = useMemo(() => new Set(airports.map((a) => a.code)), [airports]);
+
   const planes = useMemo(() => {
     const out: Plane[] = [];
     for (const plane of livePlanes) {
@@ -157,15 +160,21 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     return out;
   }, [livePlanes, now]);
 
-  // Labels only for planes on screen, so zoomed-in views stay fast.
+  // Labels only for planes on screen, at most one per label-sized patch, so busy
+  // airports stay readable and zoomed-in views stay fast.
   const labelled = useMemo(() => {
     if (level < LABELS_FROM || !size.width) return [];
-    const halfW = size.width / 2 / scale;
-    const halfH = size.height / 2 / scale;
     const [cx, cy] = view.target;
-    return planes
-      .filter((p) => Math.abs(p.position[0] - cx) < halfW && Math.abs(p.position[1] - cy) < halfH)
-      .slice(0, MAX_LABELS);
+    return declutter(
+      planes,
+      (p) => {
+        const x = (p.position[0] - cx) * scale + size.width / 2;
+        const y = (p.position[1] - cy) * scale + size.height / 2;
+        return x >= 0 && y >= 0 && x <= size.width && y <= size.height ? [x, y] : null;
+      },
+      { width: 84, height: 18 },
+      MAX_LABELS,
+    );
   }, [planes, level, size, scale, view.target]);
 
   const silhouette = level >= SILHOUETTE_FROM;
@@ -187,7 +196,8 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     }),
     new TextLayer<(typeof LANDMARKS)[number]>({
       id: "landmark-codes",
-      data: level >= AIRPORT_CODES_FROM ? LANDMARKS : [],
+      // Airports with a live disruption already carry a brighter label of their own.
+      data: level >= AIRPORT_CODES_FROM ? LANDMARKS.filter((l) => !flagged.has(l.code)) : [],
       coordinateSystem: CARTESIAN,
       getPosition: (a) => a.position,
       getText: (a) => a.code,
