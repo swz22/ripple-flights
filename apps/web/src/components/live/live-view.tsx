@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
 import { mergeAreas } from "@/lib/live/merge";
+import { type NormalTable, normalAt, normalSentence } from "@/lib/live/normal";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
 import { useAircraftStream } from "./use-aircraft-stream";
 import { useLiveFeed } from "./use-live-feed";
@@ -33,9 +34,11 @@ function minutes(m: number | null): string | null {
 interface LiveViewProps {
   /** Airports that have their own page on the site. */
   airportPages: string[];
+  /** What's normal at each busy airport, by weekday and hour. */
+  normals: NormalTable;
 }
 
-export function LiveView({ airportPages }: LiveViewProps) {
+export function LiveView({ airportPages, normals }: LiveViewProps) {
   const aircraft = useAircraftStream(90_000);
   const airports = useLiveFeed<AirportsResponse>("/api/live/airports", 60_000);
   const planes = useMemo(() => mergeAreas(aircraft.areas.values()), [aircraft.areas]);
@@ -167,6 +170,14 @@ export function LiveView({ airportPages }: LiveViewProps) {
                         .join(" · ")
                         .replace(/^./, (c) => c.toUpperCase())}
                     </p>
+                    {(() => {
+                      const normal = normalAt(normals, e.code, new Date());
+                      return normal ? (
+                        <p className="mt-2 border-t border-white/10 pt-2 text-xs leading-relaxed text-slate-300">
+                          {normalSentence(e.code, normal)}
+                        </p>
+                      ) : null;
+                    })()}
                     <button
                       type="button"
                       onClick={() => showOnMap(e.code)}
