@@ -10,8 +10,8 @@ import {
   useFitZoom,
   usePrefersReducedMotion,
 } from "@/components/map/us-base";
-import type { AircraftColumns } from "@/lib/live/aircraft";
 import { type AirportEvent, EVENT_LABELS } from "@/lib/live/faa";
+import type { LivePlane } from "@/lib/live/merge";
 import { deadReckon, screenAngle } from "@/lib/live/motion";
 import { MAP_HEIGHT, MAP_WIDTH, project } from "@/lib/replay/projection";
 import { STATUS_RGB } from "./status";
@@ -31,7 +31,7 @@ const PLANE_ICON = {
 };
 
 interface Plane {
-  index: number;
+  plane: LivePlane;
   position: [number, number];
   angle: number;
 }
@@ -44,7 +44,7 @@ interface AirportMark {
 }
 
 interface LiveMapProps {
-  aircraft: { fetchedAt: number; columns: AircraftColumns } | null;
+  planes: LivePlane[];
   events: AirportEvent[];
 }
 
@@ -58,7 +58,7 @@ function useNow(fps: number) {
   return now;
 }
 
-export function LiveMap({ aircraft, events }: LiveMapProps) {
+export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
   const { ref, zoom } = useFitZoom();
   const reducedMotion = usePrefersReducedMotion();
   const base = useMemo(baseLayers, []);
@@ -76,24 +76,21 @@ export function LiveMap({ aircraft, events }: LiveMapProps) {
   }, [events]);
 
   const planes = useMemo(() => {
-    if (!aircraft) return [];
-    const c = aircraft.columns;
     const out: Plane[] = [];
-    for (let i = 0; i < c.hex.length; i++) {
-      const reportedAt = aircraft.fetchedAt - c.age[i] * 1000;
+    for (const plane of livePlanes) {
       const [lat, lon] = deadReckon(
-        c.lat[i],
-        c.lon[i],
-        c.speed[i],
-        c.track[i],
-        (now - reportedAt) / 1000,
+        plane.lat,
+        plane.lon,
+        plane.speedKt,
+        plane.track,
+        (now - plane.reportedAt) / 1000,
       );
       const position = project(lon, lat);
-      const angle = screenAngle(lat, lon, c.track[i]);
-      if (position && angle !== null) out.push({ index: i, position, angle });
+      const angle = screenAngle(lat, lon, plane.track);
+      if (position && angle !== null) out.push({ plane, position, angle });
     }
     return out;
-  }, [aircraft, now]);
+  }, [livePlanes, now]);
 
   const pulse = reducedMotion ? 0.4 : ((now / 1000) % 2) / 2;
 
@@ -184,11 +181,10 @@ export function LiveMap({ aircraft, events }: LiveMapProps) {
             borderRadius: "8px",
             padding: "6px 8px",
           };
-          if (layer?.id === "planes" && aircraft) {
-            const c = aircraft.columns;
-            const i = (object as Plane).index;
+          if (layer?.id === "planes") {
+            const p = (object as Plane).plane;
             return {
-              html: `<b>${c.callsign[i] ?? "Unknown"}</b>${c.type[i] ? ` · ${c.type[i]}` : ""}<br/>${c.alt[i].toLocaleString("en-US")} ft · ${c.speed[i]} kt`,
+              html: `<b>${p.callsign ?? "Unknown"}</b>${p.type ? ` · ${p.type}` : ""}<br/>${p.altFt.toLocaleString("en-US")} ft · ${p.speedKt} kt`,
               style,
             };
           }

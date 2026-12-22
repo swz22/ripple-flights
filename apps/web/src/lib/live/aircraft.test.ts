@@ -3,9 +3,8 @@ import replayDay from "../../../public/replay/2026-06-07.json";
 import {
   type Aircraft,
   dedupe,
-  fetchAllAircraft,
+  fetchArea,
   isAirline,
-  MIN_SPACING_MS,
   parseAircraft,
   RateLimitedError,
   toColumns,
@@ -80,73 +79,25 @@ describe("isAirline", () => {
   });
 });
 
-describe("fetchAllAircraft", () => {
-  const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+describe("fetchArea", () => {
+  const respond = (status: number, body: unknown = {}) =>
+    vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
-  it("fetches areas one at a time with spacing between them", async () => {
-    const sleep = vi.fn(async () => {});
-    const fetchFn = vi.fn(async () => ok({ now: NOW, ac: [plane()] }));
-    const out = await fetchAllAircraft({
-      fetchFn,
-      sleep,
-      points: [
-        [1, 2],
-        [3, 4],
-        [5, 6],
-      ],
-    });
-    expect(fetchFn).toHaveBeenCalledTimes(3);
-    expect(sleep).toHaveBeenCalledTimes(2);
-    expect(sleep).toHaveBeenCalledWith(MIN_SPACING_MS);
-    expect(out.aircraft).toHaveLength(1); // the same plane in all three areas
+  it("asks for a 250 nm circle and parses the aircraft", async () => {
+    const fetchFn = respond(200, { now: NOW, ac: [plane()] });
+    const out = await fetchArea([39.5, -78], fetchFn);
+    expect(out).toHaveLength(1);
+    expect(String((fetchFn.mock.calls[0] as unknown[])[0])).toContain(
+      "/v3/lat/39.5/lon/-78/dist/250",
+    );
   });
 
-  it("stops immediately when told to slow down", async () => {
-    const fetchFn = vi
-      .fn()
-      .mockResolvedValueOnce(ok({ ac: [] }))
-      .mockResolvedValueOnce(new Response("", { status: 429 }));
-    await expect(
-      fetchAllAircraft({
-        fetchFn,
-        sleep: async () => {},
-        points: [
-          [1, 2],
-          [3, 4],
-          [5, 6],
-        ],
-      }),
-    ).rejects.toBeInstanceOf(RateLimitedError);
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-  });
-
-  it("tolerates a few failed areas but not most of them", async () => {
-    const flaky = vi
-      .fn()
-      .mockResolvedValueOnce(new Response("", { status: 500 }))
-      .mockImplementation(async () => ok({ ac: [] })); // a fresh response each call
-    await expect(
-      fetchAllAircraft({
-        fetchFn: flaky,
-        sleep: async () => {},
-        points: [
-          [1, 2],
-          [3, 4],
-          [5, 6],
-        ],
-      }),
-    ).resolves.toMatchObject({ areasFailed: 1 });
-    const down = vi.fn(async () => new Response("", { status: 500 }));
-    await expect(
-      fetchAllAircraft({
-        fetchFn: down,
-        sleep: async () => {},
-        points: [
-          [1, 2],
-          [3, 4],
-        ],
-      }),
-    ).rejects.toThrow("2 of 2 areas failed");
+  it("signals a rate limit or block distinctly from other failures", async () => {
+    await expect(fetchArea([1, 2], respond(429))).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(fetchArea([1, 2], respond(403))).rejects.toBeInstanceOf(RateLimitedError);
+    const other = fetchArea([1, 2], respond(500));
+    await expect(other).rejects.toThrow("500");
+    await expect(other).rejects.not.toBeInstanceOf(RateLimitedError);
   });
 });
 
