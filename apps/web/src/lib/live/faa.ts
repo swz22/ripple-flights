@@ -93,3 +93,31 @@ export function parseAirportEvents(payload: unknown): AirportEvent[] {
       EVENT_KINDS.indexOf(a.kind) - EVENT_KINDS.indexOf(b.kind) || a.code.localeCompare(b.code),
   );
 }
+
+/** FAA reason prefixes (e.g. "vol:multi-taxi") in plain English. */
+const REASON_PREFIXES: Record<string, string> = {
+  vol: "heavy traffic",
+  volume: "heavy traffic",
+  wx: "weather",
+  weather: "weather",
+  rwy: "runway work or closures",
+  runway: "runway work or closures",
+  equip: "equipment problems",
+  equipment: "equipment problems",
+  tm: "traffic management",
+};
+
+/**
+ * A readable reason, or null when the FAA gives none worth showing.
+ * "vol:multi-taxi" -> "heavy traffic", "wx:thunderstorms" -> "thunderstorms",
+ * "low ceilings" -> "low ceilings", "other" -> null.
+ */
+export function readableReason(reason: string | null): string | null {
+  if (!reason) return null;
+  const text = reason.trim().toLowerCase();
+  if (!text || text === "other" || text === "none") return null;
+  const [prefix, detail] = text.split(":", 2).map((part) => part.trim());
+  if (detail === undefined) return REASON_PREFIXES[prefix] ?? text;
+  if (prefix === "wx" || prefix === "weather") return detail.replace(/[_-]+/g, " ") || "weather";
+  return REASON_PREFIXES[prefix] ?? text.replace(/[_:-]+/g, " ");
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAirportEvents } from "./faa";
+import { parseAirportEvents, readableReason } from "./faa";
 // Trimmed from a real FAA response (December 22, 2026): one ground delay program and
 // one airport that only had a closure notice.
 import sample from "./faa-sample.json";
@@ -50,5 +50,20 @@ describe("parseAirportEvents", () => {
 
   it("rejects a response that isn't a list", () => {
     expect(() => parseAirportEvents({ error: "down" })).toThrow();
+  });
+});
+
+describe("readableReason", () => {
+  it("turns FAA codes into plain English", () => {
+    expect(readableReason("vol:multi-taxi")).toBe("heavy traffic");
+    expect(readableReason("wx:thunderstorms")).toBe("thunderstorms");
+    expect(readableReason("Low Ceilings")).toBe("low ceilings");
+    expect(readableReason("volume")).toBe("heavy traffic");
+  });
+
+  it("hides reasons that say nothing", () => {
+    expect(readableReason("other")).toBeNull();
+    expect(readableReason(null)).toBeNull();
+    expect(readableReason("  ")).toBeNull();
   });
 });
