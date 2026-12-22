@@ -275,11 +275,13 @@ def build(out_dir: Path = OUT_DIR) -> list[Path]:
         )
     )
     used = set(flights["origin"]) | set(flights["dest"])
-    names = {
-        r["code"]: r["city"] or r["name"]
+    # City, position and time zone for every airport the flights use:
+    # {"DFW": ["Dallas-Fort Worth", 32.8968, -97.038, "America/Chicago"], ...}
+    places = {
+        r["code"]: [r["city"] or r["name"], round(r["lat"], 4), round(r["lon"], 4), r["tz"]]
         for r in airports.filter(pl.col("code").is_in(list(used))).to_dicts()
     }
-    written.append(_write(out_dir / "airport-cities.json", dict(sorted(names.items()))))
+    written.append(_write(out_dir / "airport-places.json", dict(sorted(places.items()))))
 
     explore = {
         "period": period,
