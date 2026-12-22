@@ -2,22 +2,18 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import type { AircraftColumns } from "@/lib/live/aircraft";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
+import { mergeAreas } from "@/lib/live/merge";
+import { type NormalTable, normalAt, normalSentence } from "@/lib/live/normal";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
+import { useAircraftStream } from "./use-aircraft-stream";
 import { useLiveFeed } from "./use-live-feed";
 
 // The map uses WebGL, which only exists in the browser.
 const LiveMap = dynamic(() => import("./live-map").then((m) => m.LiveMap), { ssr: false });
 
-/** Hide planes whose data is older than this, rather than show them as live. */
-const STALE_AIRCRAFT_MS = 5 * 60_000;
-
-interface AircraftResponse {
-  fetchedAt: number;
-  count: number;
-  aircraft: AircraftColumns;
-}
+type Focus = { lat: number; lon: number; nonce: number };
 
 interface AirportsResponse {
   fetchedAt: string;
@@ -38,14 +34,32 @@ function minutes(m: number | null): string | null {
 interface LiveViewProps {
   /** Airports that have their own page on the site. */
   airportPages: string[];
+  /** What's normal at each busy airport, by weekday and hour. */
+  normals: NormalTable;
 }
 
-export function LiveView({ airportPages }: LiveViewProps) {
-  const aircraft = useLiveFeed<AircraftResponse>("/api/live/aircraft", 90_000);
+export function LiveView({ airportPages, normals }: LiveViewProps) {
+  const aircraft = useAircraftStream(90_000);
   const airports = useLiveFeed<AirportsResponse>("/api/live/airports", 60_000);
-
-  const ac = aircraft.data;
-  const fresh = ac && Date.now() - ac.fetchedAt < STALE_AIRCRAFT_MS ? ac : null;
+  const planes = useMemo(() => mergeAreas(aircraft.areas.values()), [aircraft.areas]);
+  const newest = Math.max(0, ...[...aircraft.areas.values()].map((a) => a.fetchedAt));
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const mapRef = useRef<HTMLElement>(null);
+  const focusAirport = useCallback(
+    (code: string) => {
+      const event = airports.data?.events.find((e) => e.code === code);
+      if (event) setFocus({ lat: event.lat, lon: event.lon, nonce: Date.now() });
+    },
+    [airports.data],
+  );
+  /** From the list: bring the map into view (on phones it's above), then zoom. */
+  const showOnMap = (code: string) => {
+    const map = mapRef.current;
+    if (map && map.getBoundingClientRect().top < 0) {
+      map.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    focusAirport(code);
+  };
   const events = airports.data?.events ?? [];
   const affected = new Set(events.map((e) => e.code)).size;
 
@@ -61,8 +75,8 @@ export function LiveView({ airportPages }: LiveViewProps) {
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">US airspace right now</h1>
         <p className="mt-2 text-sm text-slate-400" aria-live="polite">
-          {fresh
-            ? `${fresh.count.toLocaleString("en-US")} airliners in the air`
+          {planes.length
+            ? `${planes.length.toLocaleString("en-US")} airliners in the air`
             : "Airliners loading"}
           {" · "}
           {airports.data
@@ -74,18 +88,16 @@ export function LiveView({ airportPages }: LiveViewProps) {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
           <section
+            ref={mapRef}
             aria-label="Map of aircraft and airport delays"
             className="relative aspect-[975/640] overflow-hidden rounded-2xl border border-white/10 bg-[#070c18]"
           >
-            <LiveMap
-              aircraft={fresh ? { fetchedAt: fresh.fetchedAt, columns: fresh.aircraft } : null}
-              events={events}
-            />
-            {!fresh && (
+            <LiveMap planes={planes} events={events} focus={focus} onAirportClick={focusAirport} />
+            {aircraft.status !== "live" && (
               <p className="absolute inset-x-0 bottom-4 text-center text-xs text-slate-400">
-                {aircraft.error
-                  ? "Live aircraft are paused. Airport status still updates."
-                  : "Gathering live aircraft from across the US. This can take up to 30 seconds."}
+                {aircraft.status === "loading"
+                  ? "Gathering live aircraft, busiest areas first…"
+                  : "Live aircraft are paused. Airport status still updates."}
               </p>
             )}
             <p className="absolute right-3 bottom-2 text-[10px] text-slate-500">
@@ -158,12 +170,27 @@ export function LiveView({ airportPages }: LiveViewProps) {
                         .join(" · ")
                         .replace(/^./, (c) => c.toUpperCase())}
                     </p>
+                    {(() => {
+                      const normal = normalAt(normals, e.code, new Date());
+                      return normal ? (
+                        <p className="mt-2 border-t border-white/10 pt-2 text-xs leading-relaxed text-slate-300">
+                          {normalSentence(e.code, normal)}
+                        </p>
+                      ) : null;
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => showOnMap(e.code)}
+                      className="mt-2 text-xs text-sky-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-sky-300"
+                    >
+                      Show on map
+                    </button>
                   </li>
                 );
               })}
             </ul>
             <p className="text-xs leading-relaxed text-slate-500">
-              {ac && `Aircraft as of ${clock(ac.fetchedAt)}. `}
+              {newest > 0 && `Aircraft as of ${clock(newest)}. `}
               {airports.data && `Airport status as of ${clock(airports.data.fetchedAt)}. `}
               Times are in your time zone. Airport closure notices are left out: most are curfews or
               limits on private planes, not airline disruptions.

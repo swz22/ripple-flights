@@ -8,7 +8,7 @@
  * problem never turns into a burst of retries.
  */
 
-import { COVERAGE, RADIUS_NM } from "./coverage";
+import { RADIUS_NM } from "./coverage";
 
 export const ADSB_FI_URL = "https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{dist}";
 export const MIN_SPACING_MS = 1100;
@@ -81,48 +81,26 @@ export function isAirline(callsign: string | null): boolean {
   return callsign !== null && /^[A-Z]{3}\d/.test(callsign);
 }
 
-interface FetchDeps {
-  fetchFn?: typeof fetch;
-  sleep?: (ms: number) => Promise<void>;
-  points?: [number, number][];
-}
-
-/** Fetch every coverage area, one at a time, spaced to respect the rate limit. */
-export async function fetchAllAircraft({
-  fetchFn = fetch,
-  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-  points = COVERAGE,
-}: FetchDeps = {}): Promise<{ aircraft: Aircraft[]; areasFailed: number }> {
-  const lists: Aircraft[][] = [];
-  let failed = 0;
-  for (const [i, [lat, lon]] of points.entries()) {
-    if (i > 0) await sleep(MIN_SPACING_MS);
-    const url = ADSB_FI_URL.replace("{lat}", String(lat))
-      .replace("{lon}", String(lon))
-      .replace("{dist}", String(RADIUS_NM));
-    let res: Response;
-    try {
-      res = await fetchFn(url, {
-        headers: { "User-Agent": "ripple-flights (portfolio project)" },
-        signal: AbortSignal.timeout(8000),
-      });
-    } catch {
-      failed++;
-      continue;
-    }
-    if (res.status === 429 || res.status === 403) {
-      // Told to slow down, or blocked: stop now rather than make it worse.
-      throw new RateLimitedError(`adsb.fi responded ${res.status}`);
-    }
-    if (!res.ok) {
-      failed++;
-      continue;
-    }
-    lists.push(parseAircraft(await res.json()));
+/**
+ * Fetch one coverage area. Throws RateLimitedError when adsb.fi says to slow down or
+ * blocks us (429 or 403), and a plain Error for anything else that goes wrong.
+ */
+export async function fetchArea(
+  [lat, lon]: [number, number],
+  fetchFn: typeof fetch = fetch,
+): Promise<Aircraft[]> {
+  const url = ADSB_FI_URL.replace("{lat}", String(lat))
+    .replace("{lon}", String(lon))
+    .replace("{dist}", String(RADIUS_NM));
+  const res = await fetchFn(url, {
+    headers: { "User-Agent": "ripple-flights (portfolio project)" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (res.status === 429 || res.status === 403) {
+    throw new RateLimitedError(`adsb.fi responded ${res.status}`);
   }
-  if (failed > points.length / 2)
-    throw new Error(`adsb.fi: ${failed} of ${points.length} areas failed`);
-  return { aircraft: dedupe(lists), areasFailed: failed };
+  if (!res.ok) throw new Error(`adsb.fi responded ${res.status}`);
+  return parseAircraft(await res.json());
 }
 
 /** Compact, column-per-field form for the browser (about a third of the size). */

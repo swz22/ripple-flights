@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIRPORTS, airportCity, hourLabel, loadAirport, periodLabel } from "./data";
+import { AIRPORT_PLACES, AIRPORTS, airportCity, hourLabel, loadAirport, periodLabel } from "./data";
 
 describe("analytics data", () => {
   it("lists 50 airports with national figures", () => {
@@ -18,5 +18,15 @@ describe("analytics data", () => {
     expect(hourLabel(17)).toBe("5 PM");
     expect(airportCity("BFL")).toBe("Bakersfield");
     expect(airportCity("ZZZ")).toBe("ZZZ");
+  });
+});
+
+describe("airport places", () => {
+  it("has a position and time zone for every busy airport", () => {
+    for (const { code } of AIRPORTS.airports) {
+      const [, lat, lon, tz] = AIRPORT_PLACES[code];
+      expect(Number.isFinite(lat) && Number.isFinite(lon)).toBe(true);
+      expect(tz).toMatch(/^(America|Pacific)\//);
+    }
   });
 });

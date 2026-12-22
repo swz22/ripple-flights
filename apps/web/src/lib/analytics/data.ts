@@ -1,11 +1,17 @@
-import cities from "@/data/airport-cities.json";
+import places from "@/data/airport-places.json";
 import index from "@/data/airports.json";
 import type { AirportIndex, AirportSummary } from "./types";
 
 export const AIRPORTS = index as AirportIndex;
 
+/** City, position and time zone for every airport in the flight data. */
+export const AIRPORT_PLACES = places as unknown as Record<
+  string,
+  [city: string, lat: number, lon: number, tz: string]
+>;
+
 export function airportCity(code: string): string {
-  return (cities as Record<string, string>)[code] ?? code;
+  return AIRPORT_PLACES[code]?.[0] ?? code;
 }
 
 export async function loadAirport(code: string): Promise<AirportSummary | null> {
