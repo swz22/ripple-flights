@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
 import { mergeAreas } from "@/lib/live/merge";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
@@ -11,6 +11,8 @@ import { useLiveFeed } from "./use-live-feed";
 
 // The map uses WebGL, which only exists in the browser.
 const LiveMap = dynamic(() => import("./live-map").then((m) => m.LiveMap), { ssr: false });
+
+type Focus = { lat: number; lon: number; nonce: number };
 
 interface AirportsResponse {
   fetchedAt: string;
@@ -38,6 +40,14 @@ export function LiveView({ airportPages }: LiveViewProps) {
   const airports = useLiveFeed<AirportsResponse>("/api/live/airports", 60_000);
   const planes = useMemo(() => mergeAreas(aircraft.areas.values()), [aircraft.areas]);
   const newest = Math.max(0, ...[...aircraft.areas.values()].map((a) => a.fetchedAt));
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const focusAirport = useCallback(
+    (code: string) => {
+      const event = airports.data?.events.find((e) => e.code === code);
+      if (event) setFocus({ lat: event.lat, lon: event.lon, nonce: Date.now() });
+    },
+    [airports.data],
+  );
   const events = airports.data?.events ?? [];
   const affected = new Set(events.map((e) => e.code)).size;
 
@@ -69,7 +79,7 @@ export function LiveView({ airportPages }: LiveViewProps) {
             aria-label="Map of aircraft and airport delays"
             className="relative aspect-[975/640] overflow-hidden rounded-2xl border border-white/10 bg-[#070c18]"
           >
-            <LiveMap planes={planes} events={events} />
+            <LiveMap planes={planes} events={events} focus={focus} onAirportClick={focusAirport} />
             {aircraft.status !== "live" && (
               <p className="absolute inset-x-0 bottom-4 text-center text-xs text-slate-400">
                 {aircraft.status === "loading"

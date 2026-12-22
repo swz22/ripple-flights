@@ -1,34 +1,58 @@
 "use client";
 
+import { LinearInterpolator, OrthographicView } from "@deck.gl/core";
 import { IconLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   baseLayers,
   CARTESIAN,
-  MAP_VIEW,
   useFitZoom,
   usePrefersReducedMotion,
 } from "@/components/map/us-base";
+import { AIRPORT_PLACES } from "@/lib/analytics/data";
 import { type AirportEvent, EVENT_LABELS } from "@/lib/live/faa";
 import type { LivePlane } from "@/lib/live/merge";
 import { deadReckon, screenAngle } from "@/lib/live/motion";
 import { MAP_HEIGHT, MAP_WIDTH, project } from "@/lib/replay/projection";
 import { STATUS_RGB } from "./status";
 
-/** Redraws per second. Planes move about a pixel every 15 s at this scale. */
+/** Redraws per second. Planes move about a pixel every 15 s at country scale. */
 const FPS = 4;
+/** How far past "whole US" you can zoom, in doublings: about a metro region at most. */
+const MAX_ZOOM_IN = 4;
+/** Zoom levels (doublings past "whole US") where planes become silhouettes, then get labels. */
+const SILHOUETTE_FROM = 1.5;
+const LABELS_FROM = 2.5;
+/** Airport dots appear from this zoom, with their codes from the next. */
+const AIRPORTS_FROM = 1;
+const AIRPORT_CODES_FROM = 2;
+const MAX_LABELS = 250;
 
-const PLANE_ICON = {
-  url:
-    "data:image/svg+xml;base64," +
-    btoa(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M16 2 L22 26 L16 21 L10 26 Z" fill="#fff"/></svg>',
-    ),
-  width: 32,
-  height: 32,
+// Gentler scroll-wheel zoom than the default, so a flick doesn't jump straight in.
+const VIEW = new OrthographicView({
+  id: "live",
+  controller: { scrollZoom: { speed: 0.004, smooth: true } },
+});
+
+/** Every airport in the flight data, for landmarks when zoomed in. */
+const LANDMARKS = Object.entries(AIRPORT_PLACES).flatMap(([code, [, lat, lon]]) => {
+  const position = project(lon, lat);
+  return position ? [{ code, position }] : [];
+});
+
+const icon = (svg: string) => ({
+  url: `data:image/svg+xml;base64,${btoa(svg)}`,
+  width: 64,
+  height: 64,
   mask: true,
-};
+});
+const ARROW = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 4 L44 52 L32 42 L20 52 Z" fill="#fff"/></svg>',
+);
+const AIRLINER = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 2c2.2 0 3.5 3.2 3.5 7v14l22 12v5l-22-6v12l7 5v4L32 52l-10.5 3v-4l7-5V34l-22 6v-5l22-12V9c0-3.8 1.3-7 3.5-7z" fill="#fff"/></svg>',
+);
 
 interface Plane {
   plane: LivePlane;
@@ -43,9 +67,25 @@ interface AirportMark {
   kind: AirportEvent["kind"];
 }
 
+export interface FocusRequest {
+  lat: number;
+  lon: number;
+  /** Changes on every request, so asking for the same airport twice still moves the map. */
+  nonce: number;
+}
+
+interface ViewState {
+  target: [number, number, number];
+  zoom: number;
+  transitionDuration?: number;
+  transitionInterpolator?: LinearInterpolator;
+}
+
 interface LiveMapProps {
   planes: LivePlane[];
   events: AirportEvent[];
+  focus: FocusRequest | null;
+  onAirportClick: (code: string) => void;
 }
 
 /** Current time, ticking a few times a second. */
@@ -58,13 +98,38 @@ function useNow(fps: number) {
   return now;
 }
 
-export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
-  const { ref, zoom } = useFitZoom();
+const CENTER: [number, number, number] = [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0];
+const smooth = () => ({
+  transitionDuration: 600,
+  transitionInterpolator: new LinearInterpolator(["target", "zoom"]),
+});
+
+export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: LiveMapProps) {
+  const { ref, zoom: fitZoom } = useFitZoom();
   const reducedMotion = usePrefersReducedMotion();
   const base = useMemo(baseLayers, []);
   const now = useNow(FPS);
+  const [view, setView] = useState<ViewState>({ target: CENTER, zoom: 0 });
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const fitted = useRef(false);
 
-  // One mark per airport: its most severe event.
+  // Start at "whole US", and stay there when the window resizes until the visitor zooms.
+  useEffect(() => {
+    if (!fitted.current || view.zoom < fitZoom) setView({ target: CENTER, zoom: fitZoom });
+    if (fitZoom !== 0) fitted.current = true;
+  }, [fitZoom, view.zoom]);
+
+  // Zoom to an airport when asked (from the map or the list).
+  useEffect(() => {
+    if (!focus) return;
+    const p = project(focus.lon, focus.lat);
+    if (p)
+      setView({ target: [p[0], p[1], 0], zoom: fitZoom + 3, ...(reducedMotion ? {} : smooth()) });
+  }, [focus, fitZoom, reducedMotion]);
+
+  const level = view.zoom - fitZoom;
+  const scale = 2 ** view.zoom;
+
   const airports = useMemo(() => {
     const byCode = new Map<string, AirportMark>();
     for (const e of events) {
@@ -92,10 +157,48 @@ export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
     return out;
   }, [livePlanes, now]);
 
+  // Labels only for planes on screen, so zoomed-in views stay fast.
+  const labelled = useMemo(() => {
+    if (level < LABELS_FROM || !size.width) return [];
+    const halfW = size.width / 2 / scale;
+    const halfH = size.height / 2 / scale;
+    const [cx, cy] = view.target;
+    return planes
+      .filter((p) => Math.abs(p.position[0] - cx) < halfW && Math.abs(p.position[1] - cy) < halfH)
+      .slice(0, MAX_LABELS);
+  }, [planes, level, size, scale, view.target]);
+
+  const silhouette = level >= SILHOUETTE_FROM;
+  const planeSize = silhouette
+    ? Math.min(28, 12 + 4 * (level - SILHOUETTE_FROM))
+    : Math.max(5, Math.min(10, 10 * 2 ** fitZoom));
   const pulse = reducedMotion ? 0.4 : ((now / 1000) % 2) / 2;
 
   const layers = [
     ...base,
+    new ScatterplotLayer<(typeof LANDMARKS)[number]>({
+      id: "landmarks",
+      data: level >= AIRPORTS_FROM ? LANDMARKS : [],
+      coordinateSystem: CARTESIAN,
+      getPosition: (a) => a.position,
+      getRadius: 2.5,
+      getFillColor: [120, 140, 176, 200],
+      radiusUnits: "pixels",
+    }),
+    new TextLayer<(typeof LANDMARKS)[number]>({
+      id: "landmark-codes",
+      data: level >= AIRPORT_CODES_FROM ? LANDMARKS : [],
+      coordinateSystem: CARTESIAN,
+      getPosition: (a) => a.position,
+      getText: (a) => a.code,
+      getSize: 11,
+      getColor: [168, 184, 214, 235],
+      getPixelOffset: [0, 11],
+      fontFamily: "system-ui, sans-serif",
+      outlineWidth: 2,
+      outlineColor: [6, 10, 20, 255],
+      fontSettings: { sdf: true },
+    }),
     new ScatterplotLayer<AirportMark>({
       id: "status-glow",
       data: airports,
@@ -123,22 +226,38 @@ export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
       id: "planes",
       data: planes,
       coordinateSystem: CARTESIAN,
-      getIcon: () => PLANE_ICON,
+      getIcon: () => (silhouette ? AIRLINER : ARROW),
       getPosition: (p) => p.position,
       getAngle: (p) => p.angle,
-      // Smaller arrows on smaller maps, so phones aren't carpeted in planes.
-      getSize: Math.max(5, Math.min(10, 10 * 2 ** zoom)),
+      getSize: planeSize,
       sizeUnits: "pixels",
-      getColor: [196, 214, 245, 205],
+      getColor: silhouette ? [214, 226, 248, 235] : [196, 214, 245, 205],
       pickable: true,
-      updateTriggers: { getPosition: now, getAngle: now, getSize: zoom },
+      updateTriggers: { getIcon: silhouette, getPosition: now, getAngle: now },
+    }),
+    new TextLayer<Plane>({
+      id: "plane-labels",
+      data: labelled,
+      coordinateSystem: CARTESIAN,
+      getPosition: (p) => p.position,
+      getText: (p) => p.plane.callsign ?? "",
+      getSize: 10,
+      getColor: [170, 186, 214, 230],
+      getPixelOffset: [planeSize / 2 + 4, 0],
+      getTextAnchor: "start",
+      getAlignmentBaseline: "center",
+      fontFamily: "system-ui, sans-serif",
+      outlineWidth: 2,
+      outlineColor: [6, 10, 20, 255],
+      fontSettings: { sdf: true },
+      updateTriggers: { getPosition: now, getPixelOffset: planeSize },
     }),
     new ScatterplotLayer<AirportMark>({
       id: "status-dot",
       data: airports,
       coordinateSystem: CARTESIAN,
       getPosition: (a) => a.position,
-      getRadius: 4,
+      getRadius: 5,
       getFillColor: (a) => [...STATUS_RGB[a.kind], 255],
       getLineColor: [6, 10, 20, 255],
       stroked: true,
@@ -164,14 +283,45 @@ export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
     }),
   ];
 
+  const zoomBy = (delta: number) =>
+    setView((v) => ({
+      target: v.target,
+      zoom: Math.min(fitZoom + MAX_ZOOM_IN, Math.max(fitZoom, v.zoom + delta)),
+      ...(reducedMotion
+        ? {}
+        : { transitionDuration: 250, transitionInterpolator: new LinearInterpolator(["zoom"]) }),
+    }));
+  const reset = () =>
+    setView({ target: CENTER, zoom: fitZoom, ...(reducedMotion ? {} : smooth()) });
+
+  const button =
+    "grid size-8 place-items-center rounded-lg border border-white/10 bg-slate-950/80 text-slate-200 backdrop-blur transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-40";
+
   return (
     <div ref={ref} className="absolute inset-0">
       <DeckGL
-        views={MAP_VIEW}
-        initialViewState={{ target: [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0], zoom }}
+        views={VIEW}
+        viewState={view}
+        onViewStateChange={({ viewState }) => {
+          const v = viewState as ViewState;
+          // Keep the map in reach: no zooming out past "whole US" or panning off the edge.
+          const zoom = Math.min(fitZoom + MAX_ZOOM_IN, Math.max(fitZoom, v.zoom));
+          const target: [number, number, number] = [
+            Math.min(MAP_WIDTH, Math.max(0, v.target[0])),
+            Math.min(MAP_HEIGHT, Math.max(0, v.target[1])),
+            0,
+          ];
+          setView({ target: zoom <= fitZoom ? CENTER : target, zoom });
+        }}
+        onResize={({ width, height }) => setSize({ width, height })}
         layers={layers}
         pickingRadius={6}
-        getCursor={({ isHovering }) => (isHovering ? "pointer" : "default")}
+        onClick={({ object, layer }) => {
+          if (layer?.id === "status-dot" && object) onAirportClick((object as AirportMark).code);
+        }}
+        getCursor={({ isHovering, isDragging }) =>
+          isDragging ? "grabbing" : isHovering ? "pointer" : "grab"
+        }
         getTooltip={({ object, layer }) => {
           if (!object) return null;
           const style = {
@@ -188,6 +338,7 @@ export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
               style,
             };
           }
+          if (layer?.id !== "status-dot") return null;
           const a = object as AirportMark;
           const kinds = events.filter((e) => e.code === a.code).map((e) => EVENT_LABELS[e.kind]);
           return {
@@ -196,6 +347,36 @@ export function LiveMap({ planes: livePlanes, events }: LiveMapProps) {
           };
         }}
       />
+      <div className="absolute top-3 right-3 flex flex-col gap-1.5">
+        <button
+          type="button"
+          className={button}
+          onClick={() => zoomBy(1)}
+          aria-label="Zoom in"
+          disabled={level >= MAX_ZOOM_IN - 0.01}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() => zoomBy(-1)}
+          aria-label="Zoom out"
+          disabled={level <= 0.01}
+        >
+          −
+        </button>
+        {level > 0.01 && (
+          <button type="button" className={`${button} w-auto px-2 text-[11px]`} onClick={reset}>
+            Whole US
+          </button>
+        )}
+      </div>
+      {level <= 0.01 && (
+        <p className="pointer-events-none absolute top-3 left-3 text-[11px] text-slate-500">
+          Scroll, pinch or use + to zoom in
+        </p>
+      )}
     </div>
   );
 }
