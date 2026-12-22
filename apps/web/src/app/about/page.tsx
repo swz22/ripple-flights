@@ -83,8 +83,16 @@ export default function AboutPage() {
             plane's tail number, and how the airline explained any delay of 15 minutes or more.
           </p>
           <p>
-            Airport locations come from OurAirports. Everything is public, and nothing is estimated
-            from private sources.
+            Airport locations come from OurAirports. The{" "}
+            <Link href="/live" className="underline underline-offset-4">
+              live map
+            </Link>{" "}
+            uses aircraft positions from{" "}
+            <a href="https://adsb.fi" className="underline underline-offset-4">
+              adsb.fi
+            </a>
+            , a community network of receivers, and airport status from the FAA. Everything is
+            public, and nothing is estimated from private sources.
           </p>
         </Section>
 
@@ -225,6 +233,12 @@ export default function AboutPage() {
               moving planes and hundreds of trails on the GPU.
             </li>
             <li>
+              <Strong>Live data:</Strong> fetched on the server and shared by every visitor.
+              Aircraft are fetched area by area, at least 1.1 seconds apart and at most every 90
+              seconds, well inside adsb.fi's limit of one request a second, and only while someone
+              is watching. If adsb.fi asks to slow down, the map stops asking and says so.
+            </li>
+            <li>
               <Strong>Quality:</Strong> tests for the pipeline, API and animation logic, run with
               linting and type checks on every push.
             </li>
@@ -270,7 +284,9 @@ export default function AboutPage() {
               are about 1% of flights.
             </li>
             <li>
-              BTS publishes each month about two months later, so there is no live data here yet.
+              BTS publishes each month about two months later, so replays and airport pages run
+              through October 2026. The live map shows airliners over the continental US only, and
+              its aircraft data comes from adsb.fi's free service, which can pause.
             </li>
           </ul>
         </Section>

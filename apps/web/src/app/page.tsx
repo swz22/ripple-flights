@@ -28,6 +28,13 @@ export default function Home() {
           <p className="max-w-sm text-xs text-muted">
             {featured.title}. {featured.kicker}
           </p>
+          <Link
+            href="/live"
+            className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
+          >
+            <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
+            Or see US airspace live right now
+          </Link>
           <ApiStatus />
         </section>
 
