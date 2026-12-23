@@ -113,7 +113,7 @@ export function DelayCalendar({ days, replays }: DelayCalendarProps) {
     <>
       <EChart
         option={option}
-        height={narrow ? 1040 : 260}
+        height={narrow ? 1040 : 320}
         label="Calendar of 2026 showing how many flights arrived late each day"
         onClick={onClick}
       />

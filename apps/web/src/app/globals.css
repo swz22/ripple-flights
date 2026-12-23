@@ -97,3 +97,10 @@ body {
   color-scheme: dark;
   color: var(--foreground);
 }
+
+/* Two-column ranked lists: fill the first column, then the second. */
+@media (min-width: 48rem) {
+  ul[style*="--rows"] {
+    grid-template-rows: repeat(var(--rows), auto);
+  }
+}

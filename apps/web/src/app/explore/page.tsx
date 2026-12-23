@@ -5,10 +5,12 @@ import { ChartCard } from "@/components/charts/table-view";
 import { DelayCalendar } from "@/components/explore/delay-calendar";
 import { RankedBars } from "@/components/explore/ranked-bars";
 import { TrendLine } from "@/components/explore/trend-line";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { AIRPORTS, periodLabel } from "@/lib/analytics/data";
 import { EXPLORE, monthLabel } from "@/lib/analytics/explore";
 import { REPLAY_DAYS } from "@/lib/replay/days";
+import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 export const metadata: Metadata = {
   title: "Explore · Ripple",
@@ -28,7 +30,7 @@ export default function ExplorePage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-5xl px-6 pt-8 pb-24">
+      <main className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.wide}`}>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300/80">
           Explore
         </p>
@@ -129,6 +131,7 @@ export default function ExplorePage() {
             <MeterList
               label="Airports ranked by delay passed on to other airports"
               max={EXPLORE.top_spreaders[0].minutes}
+              twoColumns
               rows={EXPLORE.top_spreaders.map((s) => ({
                 code: s.airport,
                 value: s.minutes,
@@ -139,6 +142,7 @@ export default function ExplorePage() {
           </ChartCard>
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }
