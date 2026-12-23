@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LiveView } from "@/components/live/live-view";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { AIRPORT_PLACES, AIRPORTS, loadAirport } from "@/lib/analytics/data";
 import type { NormalTable } from "@/lib/live/normal";
@@ -28,6 +29,7 @@ export default async function LivePage() {
     <div className="theme-dark flex flex-1 flex-col bg-[#060a14]">
       <SiteHeader width="full" />
       <LiveView airportPages={AIRPORTS.airports.map((a) => a.code)} normals={await normalTable()} />
+      <SiteFooter width="full" />
     </div>
   );
 }

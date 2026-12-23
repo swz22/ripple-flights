@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type React from "react";
+import { SiteFooter } from "@/components/site-footer";
 import { GITHUB_URL, SiteHeader } from "@/components/site-header";
 import { REPLAY_DAYS } from "@/lib/replay/days";
 import { PAGE_WIDTH } from "@/lib/ui/widths";
@@ -300,6 +301,7 @@ export default function AboutPage() {
           .
         </p>
       </main>
+      <SiteFooter />
     </>
   );
 }
