@@ -3,6 +3,7 @@ import Link from "next/link";
 import type React from "react";
 import { GITHUB_URL, SiteHeader } from "@/components/site-header";
 import { REPLAY_DAYS } from "@/lib/replay/days";
+import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 export const metadata: Metadata = {
   title: "How it's built · Ripple",
@@ -62,7 +63,7 @@ export default function AboutPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-2xl px-6 pt-8 pb-24">
+      <main className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.reading}`}>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300/80">
           How it's built
         </p>

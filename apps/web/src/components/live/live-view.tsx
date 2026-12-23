@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
 import { mergeAreas } from "@/lib/live/merge";
 import { type NormalTable, normalAt, normalSentence } from "@/lib/live/normal";
+import { PAGE_WIDTH } from "@/lib/ui/widths";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
 import { useAircraftStream } from "./use-aircraft-stream";
 import { useLiveFeed } from "./use-live-feed";
@@ -72,7 +73,7 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
 
   return (
     <main className="flex-1 bg-[#060a14] text-slate-100">
-      <div className="mx-auto w-full max-w-[1600px] px-4 pt-3 pb-20 sm:px-6">
+      <div className={`mx-auto w-full pt-3 pb-20 ${PAGE_WIDTH.full}`}>
         {/* One compact line, so the map gets as much of the screen as possible. */}
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h1 className="flex items-center gap-3 text-xl font-semibold tracking-tight sm:text-2xl">
