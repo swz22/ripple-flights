@@ -180,7 +180,7 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
   const silhouette = level >= SILHOUETTE_FROM;
   const planeSize = silhouette
     ? Math.min(28, 12 + 4 * (level - SILHOUETTE_FROM))
-    : Math.max(5, Math.min(10, 10 * 2 ** fitZoom));
+    : Math.max(5, Math.min(12, 11 * 2 ** fitZoom)); // up to 12 px on big maps
   const pulse = reducedMotion ? 0.4 : ((now / 1000) % 2) / 2;
 
   const layers = [
