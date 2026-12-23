@@ -1,59 +1,167 @@
 import Link from "next/link";
-import { ApiStatus } from "@/components/api-status";
+import type React from "react";
+import { MiniCalendar, MiniHeatmap, MiniMap } from "@/components/home/mini-visuals";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { AIRPORTS, loadAirport } from "@/lib/analytics/data";
+import { EXPLORE } from "@/lib/analytics/explore";
 import { REPLAY_DAYS } from "@/lib/replay/days";
+import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 const number = (n: number) => n.toLocaleString("en-US");
 
-export default function Home() {
-  const [featured, ...others] = REPLAY_DAYS;
+/** Read once when the site builds: DFW's heatmap for the Airports card. */
+async function homeData() {
+  "use cache";
+  return { dfw: await loadAirport("DFW") };
+}
+
+export default async function Home() {
+  const featured = REPLAY_DAYS[0];
+  const { dfw } = await homeData();
+  const busiest = AIRPORTS.airports.slice(0, 30).map((a) => a.code);
+  const replayAirports = [...new Set(REPLAY_DAYS.map((d) => d.airport))];
+
   return (
     <>
-      <SiteHeader />
-      <main className="flex flex-1 flex-col items-center px-6 pt-12 pb-20 sm:pt-20 sm:pb-28">
-        <section className="flex flex-col items-center gap-6 text-center">
-          <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl">Ripple</h1>
-          <p className="max-w-md text-lg text-muted">
-            See how US flight delays start, spread and ripple across the country.
-          </p>
-          <Link
-            href={`/replay/${featured.date}`}
-            className="group inline-flex items-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+      {/* Always-dark hero, with the menu on top of it. */}
+      <div className="theme-dark bg-[#060a14]">
+        <SiteHeader width="full" />
+        <section
+          className={`mx-auto grid w-full items-center gap-8 pt-4 pb-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:pt-8 lg:pb-20 ${PAGE_WIDTH.full}`}
+        >
+          <div className="max-w-xl">
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
+              Flight delays, traced plane by plane
+            </p>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+              See how one airport's bad day ripples across the country.
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-slate-400">
+              On {featured.title.replace(`${featured.place}, `, "")}, delays at {featured.place}{" "}
+              spread to {number(featured.summary.spread_airports)} other airports. Ripple follows
+              every US airliner to show where delays start and how far they travel.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                href={`/replay/${featured.date}`}
+                className="group inline-flex items-center gap-2 rounded-full bg-sky-300 px-5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_0_24px_rgba(125,211,252,0.3)] transition hover:bg-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+              >
+                Watch the replay
+                <span aria-hidden="true" className="transition group-hover:translate-x-0.5">
+                  →
+                </span>
+              </Link>
+              <Link
+                href="/live"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm text-slate-200 transition hover:border-white/30 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+              >
+                <span className="size-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                See US airspace live
+              </Link>
+            </div>
+          </div>
+          <figure>
+            {/* biome-ignore lint/performance/noImgElement: an animated SVG, which next/image would flatten */}
+            <img
+              src="/hero.svg"
+              alt={`Map of delay spreading from ${featured.airport} to ${featured.summary.spread_airports} other airports on ${featured.title}`}
+              width={975}
+              height={610}
+              className="h-auto w-full"
+            />
+            <figcaption className="mt-2 text-right text-xs text-slate-500">
+              Delay carried by planes from {featured.airport},{" "}
+              {featured.title.replace(`${featured.place}, `, "")}
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <main className={`mx-auto w-full pt-16 pb-24 ${PAGE_WIDTH.full}`}>
+        <section aria-labelledby="explore-heading">
+          <h2
+            id="explore-heading"
+            className="text-sm font-medium uppercase tracking-[0.18em] text-muted"
           >
-            Watch a delay replay
-            <span aria-hidden="true" className="transition group-hover:translate-x-0.5">
-              →
-            </span>
-          </Link>
-          <p className="max-w-sm text-xs text-muted">
-            {featured.title}. {featured.kicker}
-          </p>
-          <Link
-            href="/live"
-            className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
-          >
-            <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-            Or see US airspace live right now
-          </Link>
-          <ApiStatus />
+            Explore Ripple
+          </h2>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <EntryCard
+              href="/live"
+              title="Live"
+              text="Every airliner over the US right now, with FAA ground stops and delays."
+              visual={<MiniMap codes={busiest} />}
+            />
+            <EntryCard
+              href={`/replay/${featured.date}`}
+              title="Delay replays"
+              text={`${REPLAY_DAYS.length} days when one airport's delays spread across the country, plane by plane.`}
+              visual={<MiniMap codes={replayAirports} highlight={replayAirports} />}
+            />
+            <EntryCard
+              href="/airports"
+              title="Airports"
+              text="When departures run late at the 50 busiest airports, why, and where the delay goes."
+              visual={dfw ? <MiniHeatmap cells={dfw.heatmap} /> : null}
+            />
+            <EntryCard
+              href="/explore"
+              title="Explore 2026"
+              text={`${number(EXPLORE.national.departures)} flights: every day, the monthly trends and the airlines.`}
+              visual={<MiniCalendar days={EXPLORE.daily} />}
+            />
+          </ul>
         </section>
 
-        <section aria-labelledby="more-days" className="mt-20 w-full max-w-3xl">
-          <h2 id="more-days" className="text-sm font-medium uppercase tracking-[0.18em] text-muted">
-            More replay days
+        <section aria-labelledby="findings-heading" className="mt-20">
+          <h2
+            id="findings-heading"
+            className="text-sm font-medium uppercase tracking-[0.18em] text-muted"
+          >
+            What the data shows
           </h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {others.map((day) => (
-              <li key={day.date}>
+          <ul className="mt-5 grid gap-4 lg:grid-cols-3">
+            <Finding
+              figure="40.5%"
+              text="of delay on late flights comes from the plane arriving late. That's more than airline problems, air traffic control or weather."
+              href="/about"
+              link="How delays are traced"
+            />
+            <Finding
+              figure="28%"
+              text="of Southwest flights carried delay in from the plane's previous flight, against 9% for Delta. Planes that hop from city to city pass delay on."
+              href="/explore"
+              link="Compare airlines"
+            />
+            <Finding
+              figure="6 AM"
+              text="is the time to fly. At the 50 busiest airports, 6 AM departures leave late 8% of the time, against 38% at 8 PM. At 46 of them, 5 or 6 AM is the most reliable hour."
+              href="/airports"
+              link="Find your airport"
+            />
+          </ul>
+        </section>
+
+        <section aria-labelledby="days-heading" className="mt-20">
+          <h2
+            id="days-heading"
+            className="text-sm font-medium uppercase tracking-[0.18em] text-muted"
+          >
+            Replay days
+          </h2>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {REPLAY_DAYS.map((d) => (
+              <li key={d.date}>
                 <Link
-                  href={`/replay/${day.date}`}
+                  href={`/replay/${d.date}`}
                   className="block h-full rounded-2xl border border-current/10 p-5 transition hover:border-current/25 hover:bg-current/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
                 >
-                  <p className="font-medium">{day.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted">{day.kicker}</p>
+                  <p className="font-medium">{d.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">{d.kicker}</p>
                   <p className="mt-3 font-mono text-xs text-muted">
-                    {number(day.summary.spread_min)} min passed on ·{" "}
-                    {number(day.summary.spread_airports)} airports
+                    {number(d.summary.spread_min)} min passed on ·{" "}
+                    {number(d.summary.spread_airports)} airports
                   </p>
                 </Link>
               </li>
@@ -61,6 +169,64 @@ export default function Home() {
           </ul>
         </section>
       </main>
+      <SiteFooter width="full" />
     </>
+  );
+}
+
+function EntryCard({
+  href,
+  title,
+  text,
+  visual,
+}: {
+  href: string;
+  title: string;
+  text: string;
+  visual: React.ReactNode;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="group flex h-full flex-col rounded-2xl border border-current/10 p-5 transition hover:border-current/25 hover:bg-current/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+      >
+        <div className="flex h-24 items-center justify-center overflow-hidden text-sky-600 dark:text-sky-300">
+          <div className="w-full max-w-56">{visual}</div>
+        </div>
+        <p className="mt-4 font-medium">
+          {title}{" "}
+          <span aria-hidden="true" className="inline-block transition group-hover:translate-x-0.5">
+            →
+          </span>
+        </p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
+      </Link>
+    </li>
+  );
+}
+
+function Finding({
+  figure,
+  text,
+  href,
+  link,
+}: {
+  figure: string;
+  text: string;
+  href: string;
+  link: string;
+}) {
+  return (
+    <li className="flex flex-col rounded-2xl border border-current/10 p-6">
+      <p className="text-4xl font-semibold tracking-tight">{figure}</p>
+      <p className="mt-3 flex-1 leading-relaxed text-muted">{text}</p>
+      <Link
+        href={href}
+        className="mt-4 text-sm text-sky-600 underline-offset-4 hover:underline dark:text-sky-300"
+      >
+        {link} →
+      </Link>
+    </li>
   );
 }
