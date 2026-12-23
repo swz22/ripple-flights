@@ -88,3 +88,19 @@ body {
     0 0 0 4px rgb(186 230 253 / 0.7),
     0 0 16px rgb(125 211 252 / 0.8);
 }
+
+/* Sections that are always dark (live map, home hero), whatever the visitor's setting. */
+.theme-dark {
+  --background: #070b14;
+  --foreground: #e8ecf4;
+  --muted: #8a93a8;
+  color-scheme: dark;
+  color: var(--foreground);
+}
+
+/* Two-column ranked lists: fill the first column, then the second. */
+@media (min-width: 48rem) {
+  ul[style*="--rows"] {
+    grid-template-rows: repeat(var(--rows), auto);
+  }
+}

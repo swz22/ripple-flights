@@ -1,17 +1,16 @@
 import Link from "next/link";
 import { REPLAY_DAYS } from "@/lib/replay/days";
+import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 export const GITHUB_URL = "https://github.com/swz22/ripple-flights";
 
-/** `wide` lines the menu up with full-width pages such as the live map. */
-export function SiteHeader({ wide = false }: { wide?: boolean }) {
+/** The menu lines up with the page below it: "full" for map pages, "wide" otherwise. */
+export function SiteHeader({ width = "wide" }: { width?: "full" | "wide" }) {
   const link =
     "rounded-md px-1 py-1 text-[13px] text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-sky-400 sm:px-2 sm:text-sm";
   return (
     <header
-      className={`mx-auto flex w-full items-center justify-between py-5 text-sm ${
-        wide ? "max-w-[1600px] px-4 sm:px-6" : "max-w-5xl px-6"
-      }`}
+      className={`mx-auto flex w-full items-center justify-between py-5 text-sm ${PAGE_WIDTH[width]}`}
     >
       <Link href="/" className="font-semibold tracking-tight">
         Ripple

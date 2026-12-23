@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type React from "react";
 import { airportCity } from "@/lib/analytics/data";
 
 interface MeterRow {
@@ -12,9 +13,25 @@ interface MeterRow {
 }
 
 /** A name, a bar and a figure per row, with bars aligned. Bars share one scale. */
-export function MeterList({ rows, max, label }: { rows: MeterRow[]; max: number; label: string }) {
+export function MeterList({
+  rows,
+  max,
+  label,
+  twoColumns = false,
+}: {
+  rows: MeterRow[];
+  max: number;
+  label: string;
+  /** On wider screens, split into two columns that read top to bottom, so rank order holds. */
+  twoColumns?: boolean;
+}) {
+  const half = Math.ceil(rows.length / 2);
   return (
-    <ul aria-label={label} className="space-y-3">
+    <ul
+      aria-label={label}
+      className={twoColumns ? "grid gap-x-10 gap-y-3 md:grid-flow-col" : "space-y-3"}
+      style={twoColumns ? ({ "--rows": half } as React.CSSProperties) : undefined}
+    >
       {rows.map((row) => {
         const name = (
           <>
