@@ -10,15 +10,25 @@ import type { HeatmapCell } from "@/lib/analytics/types";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/**
+ * The run of hours to draw: from the first to the last hour with data on most days.
+ * A lone midnight flight on Mondays would otherwise stretch the chart over empty
+ * early-morning hours. Every cell is still in the table view.
+ */
+export function visibleHours(cells: HeatmapCell[], minDays = 4): number[] {
+  const days = new Map<number, number>();
+  for (const c of cells) days.set(c.hour, (days.get(c.hour) ?? 0) + 1);
+  const busy = [...days].filter(([, n]) => n >= minDays).map(([h]) => h);
+  if (busy.length === 0) return [];
+  const lo = Math.min(...busy);
+  const hi = Math.max(...busy);
+  return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+}
+
 /** Share of departures leaving 15+ min late, by weekday and scheduled hour. */
 export function DelayHeatmap({ cells, airport }: { cells: HeatmapCell[]; airport: string }) {
   const theme = useChartTheme();
-  const hours = useMemo(() => {
-    const present = cells.map((c) => c.hour);
-    const lo = Math.min(...present);
-    const hi = Math.max(...present);
-    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
-  }, [cells]);
+  const hours = useMemo(() => visibleHours(cells), [cells]);
   const max = Math.ceil(Math.max(...cells.map((c) => c.late_share)) * 10) / 10;
 
   const option = useMemo(
@@ -68,7 +78,9 @@ export function DelayHeatmap({ cells, airport }: { cells: HeatmapCell[]; airport
       series: [
         {
           type: "heatmap",
-          data: cells.map((c) => [hours.indexOf(c.hour), c.weekday, c.late_share, c.flights]),
+          data: cells
+            .filter((c) => hours.includes(c.hour))
+            .map((c) => [hours.indexOf(c.hour), c.weekday, c.late_share, c.flights]),
           // 2px gaps between cells, in the surface colour.
           itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 3 },
           emphasis: { itemStyle: { borderColor: theme.textPrimary, borderWidth: 1 } },
