@@ -25,6 +25,20 @@ function useOutline(outline: string) {
   return useMemo(() => (typeof Path2D === "undefined" ? null : new Path2D(outline)), [outline]);
 }
 
+/** Points on a 7-unit grid that fall inside the US outline. */
+function useDots(path: Path2D | null) {
+  return useMemo(() => {
+    if (!path || typeof document === "undefined") return [];
+    const probe = document.createElement("canvas").getContext("2d");
+    if (!probe) return [];
+    const out: [number, number][] = [];
+    for (let y = 3; y < MAP_HEIGHT; y += 7) {
+      for (let x = 3; x < MAP_WIDTH; x += 7) if (probe.isPointInPath(path, x, y)) out.push([x, y]);
+    }
+    return out;
+  }, [path]);
+}
+
 function drawLand(f: Frame, path: Path2D | null, fill = LAND, stroke = "rgba(96,122,168,0.35)") {
   if (!path) return;
   const { ctx, scale, toPx } = f;
@@ -77,16 +91,7 @@ function sourceRings(f: Frame, data: HeroData) {
 /** 1. Dot-matrix US, lit up by ripples spreading from each airport as delay arrives. */
 export function DotMatrixRipples({ data, outline }: DesignProps) {
   const path = useOutline(outline);
-  const dots = useMemo(() => {
-    if (!path || typeof document === "undefined") return [];
-    const probe = document.createElement("canvas").getContext("2d");
-    if (!probe) return [];
-    const out: [number, number][] = [];
-    for (let y = 3; y < MAP_HEIGHT; y += 7) {
-      for (let x = 3; x < MAP_WIDTH; x += 7) if (probe.isPointInPath(path, x, y)) out.push([x, y]);
-    }
-    return out;
-  }, [path]);
+  const dots = useDots(path);
 
   const ref = useCanvasLoop((f) => {
     const { ctx } = f;
@@ -232,6 +237,99 @@ export function InkBloom({ data, outline }: DesignProps) {
     ctx.restore();
     ctx.globalCompositeOperation = "source-over";
     glowDot(f, sx, sy, 5, 0.9, ICE);
+  });
+  return <canvas ref={ref} className="h-full w-full" />;
+}
+
+/**
+ * 5. Comets that make ripples: the dot-matrix US; delayed planes fly their real routes
+ * as comets, and where each one lands, a ripple spreads through the dots. Cause, then
+ * effect.
+ */
+export function CometRipples({ data, outline }: DesignProps) {
+  const path = useOutline(outline);
+  const dots = useDots(path);
+  // The biggest delayed flights only, so it stays calm rather than busy.
+  const legs = useMemo(
+    () => [...data.legs].sort((a, b) => b.weight - a.weight).slice(0, 120),
+    [data.legs],
+  );
+
+  const ref = useCanvasLoop((f) => {
+    const { ctx } = f;
+    const [sx, sy] = data.source;
+    const mainR = easeOut(f.time / 3.6) * 320;
+    const mainFade = Math.max(0, 1 - f.time / 3.6);
+
+    // Ripples start where (and when) each delayed plane lands.
+    const ripples: { x: number; y: number; age: number; strength: number }[] = [];
+    for (const leg of legs) {
+      // Planes flying back to the source don't spread delay anywhere new.
+      if (leg.to[0] === sx && leg.to[1] === sy) continue;
+      const age = (f.day - leg.t1) * PLAY_SECONDS;
+      if (age >= 0 && age < 2.4) {
+        ripples.push({
+          x: leg.to[0],
+          y: leg.to[1],
+          age,
+          strength: Math.min(1, 0.45 + leg.weight / 140),
+        });
+      }
+    }
+
+    for (const [x, y] of dots) {
+      let lit = mainFade * 0.85 * Math.exp(-(((Math.hypot(x - sx, y - sy) - mainR) / 22) ** 2));
+      for (const r of ripples) {
+        const dx = x - r.x;
+        const dy = y - r.y;
+        if (Math.abs(dx) > 80 || Math.abs(dy) > 80) continue;
+        const radius = 4 + r.age * 30;
+        lit +=
+          r.strength * (1 - r.age / 2.4) * Math.exp(-(((Math.hypot(dx, dy) - radius) / 7) ** 2));
+      }
+      lit = Math.min(1, lit);
+      const [px, py] = f.toPx(x, y);
+      ctx.fillStyle =
+        lit > 0.05
+          ? `rgba(${CYAN},${(0.22 + 0.78 * lit) * f.fade})`
+          : `rgba(${BASE},${0.26 * f.fade})`;
+      ctx.beginPath();
+      ctx.arc(px, py, (1.1 + lit * 1.3) * Math.max(0.7, f.scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // One soft ring for the bigger landings, so the spread reads even at a glance.
+    for (const r of ripples) {
+      if (r.strength > 0.8)
+        ring(f, r.x, r.y, 6 + easeOut(r.age / 2.4) * 60, 0.35 * (1 - r.age / 2.4), CYAN, 1);
+    }
+
+    ctx.lineCap = "round";
+    for (const leg of legs) {
+      const p = (f.day - leg.t0) / Math.max(leg.t1 - leg.t0, 0.004);
+      if (p < 0) continue;
+      if (p > 1) {
+        // Landed: the airport stays softly lit.
+        glowDot(f, leg.to[0], leg.to[1], 1.4, 0.55);
+        continue;
+      }
+      const steps = 14;
+      for (let i = 1; i <= steps; i++) {
+        const a = curveAt(leg.from, leg.control, leg.to, Math.max(0, p - (i - 1) * 0.025));
+        const b = curveAt(leg.from, leg.control, leg.to, Math.max(0, p - i * 0.025));
+        const [ax, ay] = f.toPx(a[0], a[1]);
+        const [bx, by] = f.toPx(b[0], b[1]);
+        ctx.strokeStyle = `rgba(${WHITE},${0.7 * (1 - i / steps) * f.fade})`;
+        ctx.lineWidth = 2 * (1 - i / steps) + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+      const [hx, hy] = curveAt(leg.from, leg.control, leg.to, p);
+      glowDot(f, hx, hy, 1.6, 0.95, ICE);
+    }
+    glowDot(f, sx, sy, 6, 0.95, ICE);
   });
   return <canvas ref={ref} className="h-full w-full" />;
 }

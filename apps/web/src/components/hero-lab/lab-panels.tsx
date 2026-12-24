@@ -1,9 +1,15 @@
 "use client";
 
 import type { HeroData } from "@/lib/replay/hero-data";
-import { Comets, DotMatrixRipples, InkBloom, MapRipples } from "./designs";
+import { CometRipples, Comets, DotMatrixRipples, InkBloom, MapRipples } from "./designs";
 
 const DESIGNS = [
+  {
+    id: "comet-ripples",
+    name: "5. Comets that make ripples (1 + 2 + 3 combined)",
+    note: "The dot-matrix US. The 120 biggest delayed flights streak out along their real routes, and where each one lands, a ripple spreads through the dots.",
+    Component: CometRipples,
+  },
   {
     id: "dot-matrix",
     name: "1. Dot-matrix + ripple rings",
