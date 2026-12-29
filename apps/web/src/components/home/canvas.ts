@@ -6,6 +6,8 @@ import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/replay/projection";
 /** Seconds the day takes to play, then how long the finished picture holds. */
 export const PLAY_SECONDS = 9;
 export const LOOP_SECONDS = 12;
+/** The still frame (for reduced motion, and before the animation starts): the finished day. */
+const STILL_SECONDS = PLAY_SECONDS + 1;
 
 export interface Frame {
   ctx: CanvasRenderingContext2D;
@@ -81,7 +83,7 @@ export function useCanvasLoop(
       raf = requestAnimationFrame(tick);
     };
     const play = () => {
-      if (reduced) return render(PLAY_SECONDS);
+      if (reduced) return render(STILL_SECONDS);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
     };
@@ -92,7 +94,7 @@ export function useCanvasLoop(
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      if (reduced || !visible) render(PLAY_SECONDS);
+      if (reduced || !visible) render(STILL_SECONDS);
     });
     resize.observe(canvas);
 

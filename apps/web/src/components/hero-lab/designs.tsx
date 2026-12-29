@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import {
+  curveAt,
+  easeOut,
+  type Frame,
+  PLAY_SECONDS,
+  useCanvasLoop,
+} from "@/components/home/canvas";
 import type { HeroData } from "@/lib/replay/hero-data";
 import { formatClock } from "@/lib/replay/model";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/replay/projection";
-import { curveAt, easeOut, type Frame, PLAY_SECONDS, useCanvasLoop } from "./canvas";
 
 // Cool palette: ice blue to cyan to white.
 const CYAN = "103,232,249";
