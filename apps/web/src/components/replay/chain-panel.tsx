@@ -31,6 +31,7 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
 
   return (
     <aside
+      data-chain-panel
       aria-label="Delay chain"
       className="absolute inset-x-3 bottom-3 z-10 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:w-96"
     >
