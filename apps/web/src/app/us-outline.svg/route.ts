@@ -1,4 +1,4 @@
-import { outlineSvg } from "@/lib/replay/hero-svg";
+import { outlineSvg } from "@/lib/replay/outline-svg";
 
 /** A plain US outline for small maps, built once and cached by browsers. */
 export async function GET() {

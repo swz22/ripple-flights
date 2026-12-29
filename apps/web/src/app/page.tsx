@@ -1,24 +1,45 @@
 import Link from "next/link";
 import type React from "react";
+import { HeroAnimation } from "@/components/home/hero-animation";
 import { MiniCalendar, MiniHeatmap, MiniMap } from "@/components/home/mini-visuals";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { AIRPORTS, loadAirport } from "@/lib/analytics/data";
 import { EXPLORE } from "@/lib/analytics/explore";
+import { loadDay } from "@/lib/og/replay-card";
+import { US_BORDERS, US_OUTLINE } from "@/lib/replay/arcs";
 import { REPLAY_DAYS } from "@/lib/replay/days";
+import { heroData } from "@/lib/replay/hero-data";
 import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 const number = (n: number) => n.toLocaleString("en-US");
 
-/** Read once when the site builds: DFW's heatmap for the Airports card. */
+/** Read once when the site builds: the hero's data and DFW's heatmap for the Airports card. */
 async function homeData() {
   "use cache";
-  return { dfw: await loadAirport("DFW") };
+  const featured = REPLAY_DAYS[0];
+  const day = await loadDay(featured.date);
+  const tzLabel =
+    new Intl.DateTimeFormat("en-US", { timeZone: day.time_zone, timeZoneName: "short" })
+      .formatToParts(new Date(day.t0_utc))
+      .find((p) => p.type === "timeZoneName")?.value ?? "";
+  return {
+    dfw: await loadAirport("DFW"),
+    // Only the flights the animation draws, to keep the page light.
+    hero: heroData(day, 120),
+    extras: {
+      tzLabel,
+      totals: { airports: featured.summary.spread_airports, minutes: featured.summary.spread_min },
+      href: `/replay/${featured.date}`,
+      sourceCode: featured.airport,
+      label: `Watch the full replay of ${featured.title}`,
+    },
+  };
 }
 
 export default async function Home() {
   const featured = REPLAY_DAYS[0];
-  const { dfw } = await homeData();
+  const { dfw, hero, extras } = await homeData();
   const busiest = AIRPORTS.airports.slice(0, 30).map((a) => a.code);
   const replayAirports = [...new Set(REPLAY_DAYS.map((d) => d.airport))];
 
@@ -62,17 +83,17 @@ export default async function Home() {
             </div>
           </div>
           <figure>
-            {/* biome-ignore lint/performance/noImgElement: an animated SVG, which next/image would flatten */}
-            <img
-              src="/hero.svg"
-              alt={`Map of delay spreading from ${featured.airport} to ${featured.summary.spread_airports} other airports on ${featured.title}`}
-              width={975}
-              height={610}
-              className="h-auto w-full"
-            />
+            <div className="aspect-[975/646] w-full">
+              <HeroAnimation
+                data={hero}
+                outline={US_OUTLINE}
+                borders={US_BORDERS}
+                extras={extras}
+              />
+            </div>
             <figcaption className="mt-2 text-right text-xs text-slate-500">
-              Delay carried by planes from {featured.airport},{" "}
-              {featured.title.replace(`${featured.place}, `, "")}
+              Each comet is a real delayed flight in {featured.airport}'s delay chains. Click the
+              map to watch the full replay.
             </figcaption>
           </figure>
         </section>
