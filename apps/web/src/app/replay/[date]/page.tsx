@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReplayView } from "@/components/replay/replay-view";
+import { SiteHeader } from "@/components/site-header";
 import { findReplayDay, REPLAY_DAYS } from "@/lib/replay/days";
 
 export function generateStaticParams() {
@@ -18,5 +19,11 @@ export default async function ReplayPage({ params }: PageProps<"/replay/[date]">
   const { date } = await params;
   const day = findReplayDay(date);
   if (!day) notFound();
-  return <ReplayView info={day} days={REPLAY_DAYS} />;
+  return (
+    // Always dark, with the site menu on top so visitors can get back to the rest of the site.
+    <div className="theme-dark flex flex-1 flex-col bg-[#060a14]">
+      <SiteHeader width="full" />
+      <ReplayView info={day} days={REPLAY_DAYS} />
+    </div>
+  );
 }
