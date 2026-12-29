@@ -9,6 +9,7 @@ import {
   CARTESIAN,
   MAP_VIEW,
   useFitZoom,
+  useMapGeneration,
   usePrefersReducedMotion,
 } from "@/components/map/us-base";
 import { delayColor, type RGBA } from "@/lib/replay/colors";
@@ -110,7 +111,10 @@ interface ReplayMapProps {
 export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   const { ref, zoom } = useFitZoom();
   const reducedMotion = usePrefersReducedMotion();
-  const base = useMemo(baseLayers, []);
+  const generation = useMapGeneration();
+  // Fresh layers for every fresh map; see useMapGeneration.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt on purpose when the map remounts
+  const base = useMemo(baseLayers, [generation]);
 
   const highlight = useMemo(() => {
     if (!selected) return [];
@@ -210,6 +214,7 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
       className="absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
     >
       <DeckGL
+        key={generation}
         views={MAP_VIEW}
         initialViewState={{ target: [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0], zoom }}
         layers={layers}

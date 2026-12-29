@@ -34,6 +34,21 @@ export function usePrefersReducedMotion() {
   return reduced;
 }
 
+/**
+ * A number that changes every time the map comes (back) into view. Next.js keeps
+ * recently visited pages alive in the background and switches their effects off; when
+ * the visitor returns, deck.gl starts a fresh drawing engine, and layers built for the
+ * old one fail. Keying the map and its layers on this number rebuilds them cleanly.
+ */
+export function useMapGeneration() {
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    // Runs on first mount and again whenever a hidden page is shown again.
+    setGeneration((g) => g + 1);
+  }, []);
+  return generation;
+}
+
 /** Zoom that fits the whole map inside the container with a small margin. */
 export function useFitZoom() {
   const ref = useRef<HTMLDivElement>(null);
