@@ -336,6 +336,13 @@ export function CometRipples({ data, outline }: DesignProps) {
   return <canvas ref={ref} className="h-full w-full" />;
 }
 
+/** A ring with a soft halo under a crisp line, so it reads clearly on the dark map. */
+function glowRing(f: Frame, x: number, y: number, r: number, alpha: number, width = 2) {
+  if (alpha <= 0.01 || r <= 0) return;
+  ring(f, x, y, r, alpha * 0.35, CYAN, width * 3.5);
+  ring(f, x, y, r, alpha, "165,243,252", width);
+}
+
 /**
  * 6. Comets and ripples on the map: luminous comets fly the biggest delayed routes; where
  * each lands, water-like rings and a brief splash of light spread out. Airports the delay
@@ -369,11 +376,16 @@ export function CometRipplesMap({ data, outline, borders }: DesignProps) {
       ctx.fill(land);
       if (states) {
         ctx.lineWidth = 0.5 / scale;
-        ctx.strokeStyle = "rgba(120,150,200,0.12)";
+        ctx.strokeStyle = "rgba(130,165,220,0.16)";
         ctx.stroke(states);
       }
-      ctx.lineWidth = 1 / scale;
-      ctx.strokeStyle = "rgba(125,170,230,0.32)";
+      // Coastline: a faint wide glow under a brighter line, so the country's shape pops.
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 4 / scale;
+      ctx.strokeStyle = "rgba(125,190,255,0.10)";
+      ctx.stroke(land);
+      ctx.lineWidth = 1.4 / scale;
+      ctx.strokeStyle = "rgba(150,200,255,0.62)";
       ctx.stroke(land);
       ctx.restore();
     }
@@ -385,7 +397,7 @@ export function CometRipplesMap({ data, outline, borders }: DesignProps) {
       const age = f.time - k * 0.9;
       if (age > 0 && age < 4) {
         const t = age / 4;
-        ring(f, sx, sy, 10 + easeOut(t) * 300, 0.45 * (1 - t), ICE, 1.2);
+        glowRing(f, sx, sy, 10 + easeOut(t) * 300, 0.6 * (1 - t), 1.6);
       }
     }
 
@@ -400,10 +412,10 @@ export function CometRipplesMap({ data, outline, borders }: DesignProps) {
       if (age < 1.6) {
         const t = age / 1.6;
         const max = 12 + strength * 28;
-        ring(f, lx, ly, easeOut(t) * max, 0.45 * strength * (1 - t) ** 1.5, CYAN, 1);
+        glowRing(f, lx, ly, easeOut(t) * max, 0.9 * strength * (1 - t) ** 1.4, 2);
         if (strength > 0.75 && age > 0.3) {
           const t2 = (age - 0.3) / 1.3;
-          ring(f, lx, ly, easeOut(t2) * max * 0.6, 0.3 * strength * (1 - t2) ** 1.5, CYAN, 0.8);
+          glowRing(f, lx, ly, easeOut(t2) * max * 0.6, 0.65 * strength * (1 - t2) ** 1.4, 1.5);
         }
         if (age < 0.9) {
           const [px, py] = toPx(lx, ly);
