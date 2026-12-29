@@ -5,6 +5,7 @@ type XY = [number, number];
 
 /** An airport the source's delay reached, and when (0 = start of the day, 1 = end). */
 export interface ReachedAirport {
+  code: string;
   x: number;
   y: number;
   /** When the first delayed plane from the source's chains landed here. */
@@ -27,6 +28,14 @@ export interface CometLeg {
 
 export interface HeroData {
   source: XY;
+  /**
+   * When each airport first passed the source's delay on (fractions of the day), in order.
+   * The same thing the day's "airports reached" headline counts.
+   */
+  passedOnAt: number[];
+  /** The day's clock range, in minutes from local midnight at the source airport. */
+  startMin: number;
+  endMin: number;
   airports: ReachedAirport[];
   legs: CometLeg[];
 }
@@ -51,7 +60,13 @@ export function heroData(day: ReplayDay, maxLegs = 260): HeroData {
       seen.t = Math.min(seen.t, t);
       seen.arrivals++;
     } else {
-      reached.set(leg.dest, { x: leg.to[0], y: leg.to[1], t, arrivals: 1 });
+      reached.set(leg.dest, {
+        code: day.airports.code[leg.dest],
+        x: leg.to[0],
+        y: leg.to[1],
+        t,
+        arrivals: 1,
+      });
     }
   }
 
@@ -70,8 +85,18 @@ export function heroData(day: ReplayDay, maxLegs = 260): HeroData {
     }))
     .sort((a, b) => a.t0 - b.t0);
 
+  const firstPass = new Map<number, number>();
+  for (const leg of model.ripple) {
+    if (leg.carried <= 0 || leg.origin === model.sourceIndex) continue;
+    const t = frac(leg.dep);
+    firstPass.set(leg.origin, Math.min(firstPass.get(leg.origin) ?? 1, t));
+  }
+
   return {
     source,
+    passedOnAt: [...firstPass.values()].sort((a, b) => a - b),
+    startMin: model.start,
+    endMin: model.end,
     airports: [...reached.values()].sort((a, b) => a.t - b.t),
     legs,
   };
