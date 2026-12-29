@@ -8,6 +8,7 @@ import {
   baseLayers,
   CARTESIAN,
   useFitZoom,
+  useMapGeneration,
   usePrefersReducedMotion,
 } from "@/components/map/us-base";
 import { AIRPORT_PLACES } from "@/lib/analytics/data";
@@ -108,7 +109,10 @@ const smooth = () => ({
 export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: LiveMapProps) {
   const { ref, zoom: fitZoom } = useFitZoom();
   const reducedMotion = usePrefersReducedMotion();
-  const base = useMemo(baseLayers, []);
+  const generation = useMapGeneration();
+  // Fresh layers for every fresh map; see useMapGeneration.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt on purpose when the map remounts
+  const base = useMemo(baseLayers, [generation]);
   const now = useNow(FPS);
   const [view, setView] = useState<ViewState>({ target: CENTER, zoom: 0 });
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -310,6 +314,7 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
   return (
     <div ref={ref} className="absolute inset-0">
       <DeckGL
+        key={generation}
         views={VIEW}
         viewState={view}
         onViewStateChange={({ viewState }) => {

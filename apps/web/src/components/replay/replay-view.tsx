@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { causeSentence } from "@/lib/replay/days";
@@ -64,18 +63,13 @@ export function ReplayView({ info, days }: ReplayViewProps) {
 
   return (
     <main className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100">
-      <header className="pointer-events-none absolute inset-x-0 top-0 p-6 sm:p-8">
+      {/* Lined up with the site menu above. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 px-4 pt-1 sm:px-6">
         <div className="flex items-center gap-3">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
             Delay Replay
           </p>
           <DayPicker current={date} days={days} />
-          <Link
-            href="/about"
-            className="pointer-events-auto text-xs text-slate-400 underline-offset-4 transition hover:text-slate-100 hover:underline"
-          >
-            How it works
-          </Link>
         </div>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-balance sm:text-3xl">
           {title}
@@ -134,10 +128,13 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         onSelect={setSelectedFlight}
       />
       {!detail && (
-        // Phones: below the map, when there's room. Hidden on short screens.
-        <div className="pointer-events-none absolute inset-x-6 top-[26rem] space-y-5 sm:hidden [@media(max-height:759px)]:hidden">
+        // Phones: below the map, when there's room. The key needs less room
+        // than the list, so short screens keep the key and drop the list.
+        <div className="pointer-events-none absolute inset-x-6 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
           <Legend sourceAirport={day.source_airport} />
-          <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+          <div className="[@media(max-height:919px)]:hidden">
+            <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+          </div>
         </div>
       )}
       {!detail && (
