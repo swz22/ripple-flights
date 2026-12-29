@@ -74,25 +74,48 @@ export function useFitZoom() {
  */
 export function baseLayers() {
   return [
+    // A soft glow around the coast, matching the home page animation. Drawn first so the
+    // land covers its inner half and it only shows outside the coastline.
+    new GeoJsonLayer({
+      id: "coast-glow",
+      data: NATION,
+      coordinateSystem: CARTESIAN,
+      filled: false,
+      stroked: true,
+      getLineColor: [125, 190, 255, 40],
+      // In map units, so it shrinks with the map on phones; capped when zoomed in.
+      lineWidthUnits: "common",
+      getLineWidth: 8,
+      lineWidthMinPixels: 2,
+      lineWidthMaxPixels: 6,
+    }),
     new GeoJsonLayer({
       id: "land",
       data: NATION,
       coordinateSystem: CARTESIAN,
       filled: true,
-      stroked: true,
-      getFillColor: [14, 22, 40, 255],
-      getLineColor: [74, 96, 140, 190],
-      lineWidthUnits: "pixels",
-      getLineWidth: 1,
+      stroked: false,
+      getFillColor: [15, 24, 44, 255],
     }),
     new PathLayer<number[][]>({
       id: "state-borders",
       data: (STATE_BORDERS as MultiLineString).coordinates,
       coordinateSystem: CARTESIAN,
       getPath: (path) => path as [number, number][],
-      getColor: [58, 76, 112, 120],
+      getColor: [110, 140, 190, 110],
       widthUnits: "pixels",
-      getWidth: 0.6,
+      getWidth: 0.8,
+    }),
+    // The coastline itself, on top of the state borders so it stays crisp.
+    new GeoJsonLayer({
+      id: "coast",
+      data: NATION,
+      coordinateSystem: CARTESIAN,
+      filled: false,
+      stroked: true,
+      getLineColor: [150, 200, 255, 165],
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.4,
     }),
   ];
 }
