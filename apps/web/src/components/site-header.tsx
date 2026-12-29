@@ -4,8 +4,8 @@ import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 export const GITHUB_URL = "https://github.com/swz22/ripple-flights";
 
-/** The menu lines up with the page below it: "full" for map pages, "wide" otherwise. */
-export function SiteHeader({ width = "wide" }: { width?: "full" | "wide" }) {
+/** The menu lines up with the page below it: "edge" or "full" for map pages, "wide" otherwise. */
+export function SiteHeader({ width = "wide" }: { width?: "edge" | "full" | "wide" }) {
   const link =
     "rounded-md px-1 py-1 text-[13px] text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-sky-400 sm:px-2 sm:text-sm";
   return (
