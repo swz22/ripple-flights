@@ -242,6 +242,7 @@ export function topAirportsHit(model: ReplayModel, time: number, limit = 5) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([index, total]) => ({
+      index,
       code: model.day.airports.code[index],
       city: model.day.airports.city[index],
       minutes: total,
@@ -266,6 +267,20 @@ export function storyStart(model: ReplayModel): number {
   }
   const lead = Math.floor((onset - 60) / 30) * 30;
   return Math.max(model.start, Math.min(model.end, lead));
+}
+
+/**
+ * The flight that carried the most of the source airport's delay out of `airport` so far:
+ * the "Hit hardest" list opens its chain, giving keyboard users a way into the chains.
+ */
+export function biggestChainThrough(model: ReplayModel, airport: number, time: number) {
+  let best: RippleLeg | null = null;
+  for (const leg of model.ripple) {
+    if (leg.origin === airport && leg.dep <= time && leg.carried > (best?.carried ?? 0)) {
+      best = leg;
+    }
+  }
+  return best?.index ?? null;
 }
 
 /** Clock label for minutes from local midnight, e.g. 1035 -> "5:15 PM", 1500 -> "1:00 AM +1". */

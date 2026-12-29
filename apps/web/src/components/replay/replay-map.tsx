@@ -3,7 +3,7 @@
 import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   baseLayers,
   CARTESIAN,
@@ -176,6 +176,27 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
     });
   }, [region, size, highlight]);
   const view = useCamera(goal, selected ? selected.join(",") : "", reducedMotion);
+
+  // The map can't be used from the keyboard (the "Hit hardest" rows open chains instead),
+  // so keep deck.gl's focusable event layer out of the Tab order rather than leave an
+  // empty stop. deck.gl adds it a moment after mounting, so watch for it.
+  useEffect(() => {
+    if (!el) return;
+    const untab = () => {
+      for (const node of el.querySelectorAll("[tabindex]")) {
+        if (node.getAttribute("tabindex") !== "-1") node.setAttribute("tabindex", "-1");
+      }
+    };
+    untab();
+    const observer = new MutationObserver(untab);
+    observer.observe(el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["tabindex"],
+    });
+    return () => observer.disconnect();
+  }, [el]);
 
   const layers = useMemo(() => {
     const dimmed = selected !== null;

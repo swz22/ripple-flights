@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { delayColor } from "@/lib/replay/colors";
 import { type ChainDetail, type ChainLeg, delayOrigin, formatClock } from "@/lib/replay/model";
 
@@ -29,6 +29,33 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Move focus into the panel when it opens, so keyboard and screen-reader users land on
+  // it, and hand it back on close. A "Hit hardest" row that opened it is re-rendered while
+  // the panel is open, so focus returns to the new row for the same airport.
+  const panel = useRef<HTMLElement>(null);
+  // Read during the first render: by the time effects run, the row that opened the panel
+  // has already been removed and focus has fallen back to the page.
+  const [opener] = useState(() =>
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      const code = opener?.dataset.openChain;
+      requestAnimationFrame(() => {
+        // The phone, tablet and desktop lists all exist; only one is visible.
+        const row = code
+          ? [...document.querySelectorAll<HTMLElement>(`[data-open-chain="${code}"]`)].find(
+              (r) => r.offsetParent !== null,
+            )
+          : undefined;
+        (row ?? (opener?.isConnected ? opener : null))?.focus({ preventScroll: true });
+      });
+    };
+  }, [opener]);
+
   const isChain = detail.legs.length > 1;
   // Any plane can be clicked, so some chains began elsewhere; say so instead of letting
   // them pass as part of this airport's story.
@@ -36,11 +63,13 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
 
   return (
     <aside
+      ref={panel}
+      tabIndex={-1}
       data-chain-panel
       aria-label="Delay chain"
       // Phones: just above the timeline (its 115px plus a gap), so play and the slider
       // stay usable while reading; short enough to leave some map showing.
-      className="absolute inset-x-3 bottom-32 z-10 max-h-[40dvh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:max-h-[60vh] sm:w-96"
+      className="absolute inset-x-3 bottom-32 z-10 max-h-[40dvh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl outline-none backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:max-h-[60vh] sm:w-96"
     >
       <div className="flex items-start justify-between gap-3">
         <div>

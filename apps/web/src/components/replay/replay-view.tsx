@@ -7,6 +7,7 @@ import { usePrefersReducedMotion } from "@/components/map/us-base";
 import { causeSentence } from "@/lib/replay/days";
 import { loadReplayDay } from "@/lib/replay/load";
 import {
+  biggestChainThrough,
   buildModel,
   chainDetail,
   progress,
@@ -133,6 +134,12 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
     [model, selectedFlight],
   );
   const closePanel = useCallback(() => setSelectedFlight(null), []);
+  // "Hit hardest" rows open the biggest chain through that airport: a way into the
+  // chains that doesn't need a mouse.
+  const openThrough = useCallback(
+    (airport: number) => setSelectedFlight(biggestChainThrough(model, airport, time)),
+    [model, time],
+  );
 
   const stats = useMemo(() => {
     let airborne = 0;
@@ -154,7 +161,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         <div className="pointer-events-none absolute inset-x-4 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
           <Legend sourceAirport={day.source_airport} />
           <div className="[@media(max-height:919px)]:hidden">
-            <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+            <ImpactList
+              sourceAirport={day.source_airport}
+              airports={stats.top.slice(0, 3)}
+              onOpen={openThrough}
+            />
           </div>
         </div>
       )}
@@ -162,7 +173,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         // Tablets held upright: side by side, between the map and the controls.
         <div className="pointer-events-none absolute inset-x-6 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
           <Legend sourceAirport={day.source_airport} />
-          <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+          <ImpactList
+            sourceAirport={day.source_airport}
+            airports={stats.top.slice(0, 3)}
+            onOpen={openThrough}
+          />
         </div>
       )}
       {!detail && (
@@ -171,7 +186,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
             Map key
           </h2>
           <Legend sourceAirport={day.source_airport} />
-          <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
+          <ImpactList
+            sourceAirport={day.source_airport}
+            airports={stats.top}
+            onOpen={openThrough}
+          />
           {/* Tall desktops: here, beside the key, leaving the left column for the story. */}
           <div className="hidden w-56 desk:block">
             <SelectHint />
