@@ -150,6 +150,16 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
         </div>
       )}
+      {!detail && (
+        // Desktop: the hint and numbers sit in the left column, opposite the key, so the
+        // map can sit centred between them.
+        <div className="pointer-events-none absolute bottom-36 left-6 hidden w-60 space-y-6 lg:landscape:block [@media(max-height:500px)]:!hidden">
+          <SelectHint />
+          <dl className="space-y-4">
+            <Stats day={day} stats={stats} />
+          </dl>
+        </div>
+      )}
       {detail && (
         <ChainPanel detail={detail} timeZoneLabel={timeZoneLabel(day)} onClose={closePanel} />
       )}
@@ -158,14 +168,12 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         aria-label="Replay controls"
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-4 pt-10 pb-6 sm:px-6"
       >
-        <dl className="mb-4 grid grid-cols-3 gap-4 text-sm sm:max-w-xl [@media(max-height:500px)]:hidden">
-          <Stat label="In the air" value={number(stats.airborne)} />
-          <Stat
-            label={`Delay passed on from ${day.source_airport}`}
-            value={`${number(stats.minutes)} min`}
-          />
-          <Stat label="Airports reached" value={number(stats.airports)} />
-        </dl>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between [@media(max-height:500px)]:hidden">
+          <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl lg:landscape:hidden">
+            <Stats day={day} stats={stats} />
+          </dl>
+          {!detail && <SelectHint className="lg:landscape:hidden" />}
+        </div>
         <Timeline
           start={model.start}
           end={model.end}
@@ -184,6 +192,44 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
 
 function Num({ children }: { children: React.ReactNode }) {
   return <span className="font-medium text-slate-100">{children}</span>;
+}
+
+/** Tells visitors the map is clickable: selecting a plane opens its delay chain. */
+function SelectHint({ className = "" }: { className?: string }) {
+  return (
+    <p
+      className={`pointer-events-none flex items-center gap-2 text-xs text-slate-300 sm:text-sm ${className}`}
+    >
+      <span
+        aria-hidden
+        className="size-2 shrink-0 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.8)]"
+      />
+      <span>
+        <span className="pointer-coarse:hidden">Click</span>
+        <span className="hidden pointer-coarse:inline">Tap</span> a plane or trail to follow its
+        delay
+      </span>
+    </p>
+  );
+}
+
+function Stats({
+  day,
+  stats,
+}: {
+  day: ReplayDay;
+  stats: { airborne: number; minutes: number; airports: number };
+}) {
+  return (
+    <>
+      <Stat label="In the air" value={number(stats.airborne)} />
+      <Stat
+        label={`Delay passed on from ${day.source_airport}`}
+        value={`${number(stats.minutes)} min`}
+      />
+      <Stat label="Airports reached" value={number(stats.airports)} />
+    </>
+  );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

@@ -63,7 +63,7 @@ function planesAt(flights: ModelFlight[], time: number, dimmed: boolean): Plane[
     planes.push({
       index: f.index,
       position: pointOnCurve(f.from, f.control, f.to, t),
-      color: dim(delayColor(f.arrDelay, late ? 235 : 105), dimmed),
+      color: dim(delayColor(f.arrDelay, late ? 240 : 175), dimmed),
     });
   }
   return planes;
@@ -171,8 +171,8 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
         data: airports,
         coordinateSystem: CARTESIAN,
         getPosition: (a) => a.position,
-        getRadius: (a) => (a.active ? 1.6 : 1),
-        getFillColor: (a) => (a.active ? delayColor(a.delay, 230) : [90, 108, 140, 140]),
+        getRadius: (a) => (a.active ? 1.8 : 1.2),
+        getFillColor: (a) => (a.active ? delayColor(a.delay, 240) : [120, 140, 175, 190]),
         radiusUnits: "common",
         updateTriggers: { getRadius: time, getFillColor: time },
       }),
@@ -200,8 +200,11 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
         coordinateSystem: CARTESIAN,
         getPosition: (p) => p.position,
         getFillColor: (p) => p.color,
-        getRadius: 1.4,
-        radiusUnits: "pixels",
+        // In map units so planes shrink with the map on phones, within readable limits.
+        getRadius: 2.1,
+        radiusUnits: "common",
+        radiusMinPixels: 1.2,
+        radiusMaxPixels: 1.9,
         pickable: true,
         updateTriggers: { getPosition: time, getFillColor: [time, dimmed] },
       }),
@@ -211,7 +214,9 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   return (
     <div
       ref={ref}
-      className="absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:right-72 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
+      // Desktop: centred between the side columns, or moved left of the chain panel
+      // while one is open, so the panel never covers the chain it describes.
+      className={`absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:top-48 lg:landscape:bottom-24 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28 ${selected ? "lg:landscape:right-[26rem] lg:landscape:left-6" : "lg:landscape:inset-x-72"}`}
     >
       <DeckGL
         key={generation}

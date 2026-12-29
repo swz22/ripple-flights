@@ -388,7 +388,7 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
         )}
       </div>
       {level <= 0.01 && (
-        <p className="pointer-events-none absolute top-3 left-3 text-[11px] text-slate-500">
+        <p className="pointer-events-none absolute top-3 left-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs text-slate-200 ring-1 ring-white/10 sm:text-sm">
           Scroll, pinch or use + to zoom in
         </p>
       )}
