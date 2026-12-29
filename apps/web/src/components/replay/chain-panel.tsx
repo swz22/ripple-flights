@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { delayColor } from "@/lib/replay/colors";
-import { type ChainDetail, type ChainLeg, formatClock } from "@/lib/replay/model";
+import { type ChainDetail, type ChainLeg, delayOrigin, formatClock } from "@/lib/replay/model";
 
 const rgb = (minutes: number) => {
   const [r, g, b] = delayColor(minutes);
@@ -47,7 +47,7 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
           </h2>
           {isChain && (
             <p className="mt-1 text-sm text-slate-400">
-              Started at {detail.sourceAirport}. Passed on{" "}
+              Delay began at {detail.sourceAirport}. Passed on{" "}
               <span className="text-slate-100">{detail.totalCarried} min</span> of delay across{" "}
               {detail.legs.length - 1} later {detail.legs.length === 2 ? "flight" : "flights"}.
             </p>
@@ -74,7 +74,7 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
 
       <ol className="mt-4 space-y-3">
         {detail.legs.map((leg, i) => (
-          <Leg key={leg.index} leg={leg} first={i === 0} />
+          <Leg key={leg.index} leg={leg} first={i === 0} isChain={isChain} />
         ))}
       </ol>
 
@@ -90,7 +90,8 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
   );
 }
 
-function Leg({ leg, first }: { leg: ChainLeg; first: boolean }) {
+function Leg({ leg, first, isChain }: { leg: ChainLeg; first: boolean; isChain: boolean }) {
+  const origin = first && isChain ? delayOrigin(leg) : null;
   return (
     <li className="relative rounded-xl bg-white/[0.04] p-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -104,6 +105,16 @@ function Leg({ leg, first }: { leg: ChainLeg; first: boolean }) {
       <p className="mt-1 text-sm" style={{ color: rgb(leg.depDelay) }}>
         Left {lateLabel(leg.depDelay)}
       </p>
+      {origin && origin.minutes > 0 && (
+        // Where the chain's delay was born, so "Delay began at ORD" above makes sense even
+        // when this first flight came from somewhere else.
+        <p className="mt-1 flex items-center gap-2 text-xs leading-relaxed text-sky-200">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sky-300" />
+          {origin.at === "landing"
+            ? `Delay began here: ${origin.minutes} min lost in the air before landing at ${leg.dest}.`
+            : `Delay began here: ${origin.minutes} min of new delay leaving ${leg.origin}.`}
+        </p>
+      )}
       {!first && leg.inbound > 0 && (
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
           Plane arrived {leg.inbound} min late

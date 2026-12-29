@@ -6,6 +6,7 @@ import {
   chainDetail,
   controlPoint,
   curvePath,
+  delayOrigin,
   formatClock,
   pointOnCurve,
   progress,
@@ -187,5 +188,21 @@ describe("delayColor", () => {
     expect(delayColor(0)).toEqual([148, 178, 230, 255]);
     expect(delayColor(15)).toEqual([251, 191, 36, 255]);
     expect(delayColor(500, 100)).toEqual([190, 24, 93, 100]);
+  });
+});
+
+describe("delayOrigin", () => {
+  const leg = { depDelay: 0, arrDelay: 32, newDelay: 0 } as Parameters<typeof delayOrigin>[0];
+
+  it("says the delay began on landing when most of it was picked up in the air", () => {
+    // Left on time, landed 32 min late: the delay was born at the destination.
+    expect(delayOrigin(leg)).toEqual({ at: "landing", minutes: 32 });
+  });
+
+  it("says the delay began on departure when that's where most of it came from", () => {
+    expect(delayOrigin({ ...leg, depDelay: 40, arrDelay: 45, newDelay: 40 })).toEqual({
+      at: "departure",
+      minutes: 40,
+    });
   });
 });

@@ -314,6 +314,19 @@ export interface ChainDetail {
   totalCarried: number;
 }
 
+/**
+ * How a chain's first flight created its delay, matching the pipeline's rule for the
+ * chain's starting airport: if more delay was picked up in the air or waiting to land
+ * than at departure, the delay began on landing at the destination; otherwise it began
+ * on leaving the origin.
+ */
+export function delayOrigin(leg: ChainLeg): { at: "landing" | "departure"; minutes: number } {
+  const air = Math.max(0, leg.arrDelay - leg.depDelay);
+  return air > leg.newDelay
+    ? { at: "landing", minutes: air }
+    : { at: "departure", minutes: leg.newDelay };
+}
+
 /** The delay chain that a flight belongs to, for the detail panel. */
 export function chainDetail(model: ReplayModel, index: number): ChainDetail {
   const { day } = model;
