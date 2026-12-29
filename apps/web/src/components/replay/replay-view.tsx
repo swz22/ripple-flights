@@ -208,7 +208,10 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         aria-label="Replay controls"
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-4 pt-10 pb-6 sm:px-6"
       >
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:landscape:hidden [@media(max-height:500px)]:hidden">
+        {/* On phones the chain panel sits over this row, so it steps aside while one is open. */}
+        <div
+          className={`mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:landscape:hidden [@media(max-height:500px)]:hidden ${detail ? "max-sm:hidden" : ""}`}
+        >
           <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
             <Stats day={day} stats={stats} />
           </dl>

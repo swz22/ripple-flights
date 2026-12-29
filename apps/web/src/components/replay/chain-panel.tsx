@@ -33,7 +33,9 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
     <aside
       data-chain-panel
       aria-label="Delay chain"
-      className="absolute inset-x-3 bottom-3 z-10 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:w-96"
+      // Phones: just above the timeline (its 115px plus a gap), so play and the slider
+      // stay usable while reading; short enough to leave some map showing.
+      className="absolute inset-x-3 bottom-32 z-10 max-h-[40dvh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:max-h-[60vh] sm:w-96"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
