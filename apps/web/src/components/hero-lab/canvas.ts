@@ -21,6 +21,8 @@ export interface Frame {
   toPx: (x: number, y: number) => [number, number];
   width: number;
   height: number;
+  /** Height of the empty strip reserved below the map (0 if none). */
+  strip: number;
 }
 
 /**
@@ -28,7 +30,13 @@ export interface Frame {
  * rendering on high-resolution screens and resizing, and shows one still frame (the
  * finished day) for visitors who ask their device to reduce motion.
  */
-export function useCanvasLoop(draw: (frame: Frame) => void) {
+export function useCanvasLoop(
+  draw: (frame: Frame) => void,
+  /** Pixels to keep free below the map for text, given the canvas width. */
+  stripFor: (width: number) => number = () => 0,
+) {
+  const stripRef = useRef(stripFor);
+  stripRef.current = stripFor;
   const ref = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef(draw);
   drawRef.current = draw;
@@ -49,9 +57,11 @@ export function useCanvasLoop(draw: (frame: Frame) => void) {
       const dpr = window.devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      const scale = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT) * 0.96;
+      const strip = stripRef.current(width);
+      const mapHeight = height - strip;
+      const scale = Math.min(width / MAP_WIDTH, mapHeight / MAP_HEIGHT) * 0.96;
       const ox = (width - MAP_WIDTH * scale) / 2;
-      const oy = (height - MAP_HEIGHT * scale) / 2;
+      const oy = (mapHeight - MAP_HEIGHT * scale) / 2;
       const fadeStart = LOOP_SECONDS - 1;
       drawRef.current({
         ctx,
@@ -62,6 +72,7 @@ export function useCanvasLoop(draw: (frame: Frame) => void) {
         toPx: (x, y) => [ox + x * scale, oy + y * scale],
         width,
         height,
+        strip,
       });
     };
 
