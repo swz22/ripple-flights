@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LabPanels } from "@/components/hero-lab/lab-panels";
 import { loadDay } from "@/lib/og/replay-card";
-import { US_OUTLINE } from "@/lib/replay/arcs";
+import { US_BORDERS, US_OUTLINE } from "@/lib/replay/arcs";
 import { REPLAY_DAYS } from "@/lib/replay/days";
 import { heroData } from "@/lib/replay/hero-data";
 
@@ -18,5 +18,5 @@ async function labData() {
 
 /** A hidden page for comparing home page hero designs. Not linked from the site. */
 export default async function HeroLabPage() {
-  return <LabPanels data={await labData()} outline={US_OUTLINE} />;
+  return <LabPanels data={await labData()} outline={US_OUTLINE} borders={US_BORDERS} />;
 }

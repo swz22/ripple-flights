@@ -15,6 +15,8 @@ const LAND = "#0d1527";
 interface DesignProps {
   data: HeroData;
   outline: string;
+  /** State borders, drawn very faintly where a design wants more depth. */
+  borders?: string;
 }
 
 /** Seconds since an airport was reached (negative before). */
@@ -330,6 +332,121 @@ export function CometRipples({ data, outline }: DesignProps) {
       glowDot(f, hx, hy, 1.6, 0.95, ICE);
     }
     glowDot(f, sx, sy, 6, 0.95, ICE);
+  });
+  return <canvas ref={ref} className="h-full w-full" />;
+}
+
+/**
+ * 6. Comets and ripples on the map: luminous comets fly the biggest delayed routes; where
+ * each lands, water-like rings and a brief splash of light spread out. Airports the delay
+ * reached stay softly lit, so the country fills in over the loop.
+ */
+export function CometRipplesMap({ data, outline, borders }: DesignProps) {
+  const land = useOutline(outline);
+  const states = useMemo(
+    () => (borders && typeof Path2D !== "undefined" ? new Path2D(borders) : null),
+    [borders],
+  );
+  const legs = useMemo(
+    () => [...data.legs].sort((a, b) => b.weight - a.weight).slice(0, 120),
+    [data.legs],
+  );
+
+  const ref = useCanvasLoop((f) => {
+    const { ctx, scale, toPx, fade } = f;
+    const [sx, sy] = data.source;
+    const [ox, oy] = toPx(0, 0);
+
+    // Land: a gentle top-to-bottom shade, a fine coastline and barely-there state lines.
+    if (land) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(scale, scale);
+      const shade = ctx.createLinearGradient(0, 0, 0, MAP_HEIGHT);
+      shade.addColorStop(0, "#111b33");
+      shade.addColorStop(1, "#0a1221");
+      ctx.fillStyle = shade;
+      ctx.fill(land);
+      if (states) {
+        ctx.lineWidth = 0.5 / scale;
+        ctx.strokeStyle = "rgba(120,150,200,0.12)";
+        ctx.stroke(states);
+      }
+      ctx.lineWidth = 1 / scale;
+      ctx.strokeStyle = "rgba(125,170,230,0.32)";
+      ctx.stroke(land);
+      ctx.restore();
+    }
+
+    ctx.globalCompositeOperation = "lighter";
+
+    // Opening: slow, wide rings from the source, like a stone dropped in still water.
+    for (let k = 0; k < 3; k++) {
+      const age = f.time - k * 0.9;
+      if (age > 0 && age < 4) {
+        const t = age / 4;
+        ring(f, sx, sy, 10 + easeOut(t) * 300, 0.45 * (1 - t), ICE, 1.2);
+      }
+    }
+
+    // Landings: rings and a brief splash where each delayed plane arrives.
+    for (const leg of legs) {
+      const homeward = leg.to[0] === sx && leg.to[1] === sy;
+      const age = (f.day - leg.t1) * PLAY_SECONDS;
+      if (homeward || age < 0) continue;
+      const strength = Math.min(1, 0.4 + leg.weight / 150);
+      const [lx, ly] = leg.to;
+      // Kept small and quick to fade, so even the busiest moment stays calm.
+      if (age < 1.6) {
+        const t = age / 1.6;
+        const max = 12 + strength * 28;
+        ring(f, lx, ly, easeOut(t) * max, 0.45 * strength * (1 - t) ** 1.5, CYAN, 1);
+        if (strength > 0.75 && age > 0.3) {
+          const t2 = (age - 0.3) / 1.3;
+          ring(f, lx, ly, easeOut(t2) * max * 0.6, 0.3 * strength * (1 - t2) ** 1.5, CYAN, 0.8);
+        }
+        if (age < 0.9) {
+          const [px, py] = toPx(lx, ly);
+          const r = (6 + easeOut(age / 0.9) * 22 * strength) * scale;
+          const splash = ctx.createRadialGradient(px, py, 0, px, py, r);
+          splash.addColorStop(0, `rgba(${CYAN},${0.35 * (1 - age / 0.9) * fade})`);
+          splash.addColorStop(1, `rgba(${CYAN},0)`);
+          ctx.fillStyle = splash;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Afterwards the airport stays softly lit, building a constellation.
+      glowDot(f, lx, ly, 1.3 + strength * 0.8, Math.min(1, age * 1.5) * 0.5);
+    }
+
+    // Comets with tapering, glowing tails.
+    ctx.lineCap = "round";
+    for (const leg of legs) {
+      const p = (f.day - leg.t0) / Math.max(leg.t1 - leg.t0, 0.004);
+      if (p < 0 || p > 1) continue;
+      const strength = Math.min(1, 0.5 + leg.weight / 160);
+      const steps = 18;
+      for (let i = 1; i <= steps; i++) {
+        const a = curveAt(leg.from, leg.control, leg.to, Math.max(0, p - (i - 1) * 0.022));
+        const b = curveAt(leg.from, leg.control, leg.to, Math.max(0, p - i * 0.022));
+        const [ax, ay] = toPx(a[0], a[1]);
+        const [bx, by] = toPx(b[0], b[1]);
+        const k = 1 - i / steps;
+        ctx.strokeStyle = `rgba(${i < 4 ? WHITE : ICE},${0.75 * strength * k * k * fade})`;
+        ctx.lineWidth = 0.5 + 2.2 * k;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+      const [hx, hy] = curveAt(leg.from, leg.control, leg.to, p);
+      glowDot(f, hx, hy, 1.8, strength, ICE);
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+    glowDot(f, sx, sy, 6, 0.9 + 0.1 * Math.sin(f.time * 2.5), ICE);
   });
   return <canvas ref={ref} className="h-full w-full" />;
 }

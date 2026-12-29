@@ -1,9 +1,22 @@
 "use client";
 
 import type { HeroData } from "@/lib/replay/hero-data";
-import { CometRipples, Comets, DotMatrixRipples, InkBloom, MapRipples } from "./designs";
+import {
+  CometRipples,
+  CometRipplesMap,
+  Comets,
+  DotMatrixRipples,
+  InkBloom,
+  MapRipples,
+} from "./designs";
 
 const DESIGNS = [
+  {
+    id: "comet-ripples-map",
+    name: "6. Comets and ripples on the map",
+    note: "Luminous comets fly the 120 biggest delayed routes; where each lands, water-like rings and a brief splash of light spread out. Airports the delay reached stay softly lit.",
+    Component: CometRipplesMap,
+  },
   {
     id: "comet-ripples",
     name: "5. Comets that make ripples (1 + 2 + 3 combined)",
@@ -36,7 +49,15 @@ const DESIGNS = [
   },
 ];
 
-export function LabPanels({ data, outline }: { data: HeroData; outline: string }) {
+export function LabPanels({
+  data,
+  outline,
+  borders,
+}: {
+  data: HeroData;
+  outline: string;
+  borders: string;
+}) {
   return (
     <main className="theme-dark min-h-screen bg-[#060a14] px-6 py-10">
       <div className="mx-auto max-w-6xl">
@@ -53,7 +74,7 @@ export function LabPanels({ data, outline }: { data: HeroData; outline: string }
               </h2>
               <p className="mt-1 max-w-3xl text-sm text-slate-400">{note}</p>
               <div className="mt-4 aspect-[975/610] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#060a14]">
-                <Component data={data} outline={outline} />
+                <Component data={data} outline={outline} borders={borders} />
               </div>
             </section>
           ))}
