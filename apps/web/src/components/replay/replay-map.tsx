@@ -214,9 +214,10 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   return (
     <div
       ref={ref}
-      // Desktop: centred between the side columns, or moved left of the chain panel
-      // while one is open, so the panel never covers the chain it describes.
-      className={`absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:top-48 lg:landscape:bottom-24 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28 ${selected ? "lg:landscape:right-[26rem] lg:landscape:left-6" : "lg:landscape:inset-x-72"}`}
+      // Desktop: centred between the side columns (top to bottom too, on screens tall
+      // enough for the story to sit in the left column), or moved clear of the chain
+      // panel while one is open, so the panel never covers the chain it describes.
+      className={`absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 desk-short:top-48 desk-short:bottom-24 desk:top-2 desk:bottom-28 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28 ${selected ? "lg:landscape:right-[26rem] desk-short:left-6 desk:left-72" : "lg:landscape:inset-x-72"}`}
     >
       <DeckGL
         key={generation}
