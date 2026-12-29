@@ -23,9 +23,17 @@ import {
   sliceCurve,
 } from "@/lib/replay/model";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/replay/projection";
-import { type CameraView, fitBox, type Region, uncoveredRegion, useCamera } from "./camera";
+import { boxOf, type CameraView, fitBox, type Region, uncoveredRegion, useCamera } from "./camera";
 
 const WHOLE_MAP = { minX: 0, minY: 0, maxX: MAP_WIDTH, maxY: MAP_HEIGHT };
+
+const FADE = "transparent, black 48px, black calc(100% - 48px), transparent";
+const EDGE_FADE = {
+  maskImage: `linear-gradient(to right, ${FADE}), linear-gradient(to bottom, ${FADE})`,
+  maskComposite: "intersect",
+  WebkitMaskImage: `linear-gradient(to right, ${FADE}), linear-gradient(to bottom, ${FADE})`,
+  WebkitMaskComposite: "source-in",
+} as const;
 
 /** Size of the map's drawing area, kept up to date as the window changes. */
 function useAreaSize() {
@@ -153,9 +161,20 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
 
   const goal: CameraView = useMemo(() => {
     if (!size.width) return { target: [MAP_WIDTH / 2, MAP_HEIGHT / 2], zoom: 0 };
-    const area = region ?? { left: 0, top: 0, ...size };
-    return fitBox(WHOLE_MAP, area, size, { margin: 0.02 });
-  }, [region, size]);
+    const full = { left: 0, top: 0, ...size };
+    const area = region ?? full;
+    const wholeMap = fitBox(WHOLE_MAP, area, size, { margin: 0.02 });
+    const chain = boxOf(highlight.map((h) => h.path));
+    if (!chain) return wholeMap;
+    // Frame the selected chain where the panel doesn't cover it: never further out than
+    // the whole map, and never more than twice the normal scale, so you keep your bearings.
+    const normalZoom = fitBox(WHOLE_MAP, full, size, { margin: 0.02 }).zoom;
+    return fitBox(chain, area, size, {
+      margin: 0.12,
+      minZoom: wholeMap.zoom,
+      maxZoom: normalZoom + 1,
+    });
+  }, [region, size, highlight]);
   const view = useCamera(goal, selected ? selected.join(",") : "", reducedMotion);
 
   const layers = useMemo(() => {
@@ -248,6 +267,9 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   return (
     <div
       ref={ref}
+      // Zoomed in on a chain, the map runs past its area: fade the edges instead of
+      // cutting them off in a hard line.
+      style={selected ? EDGE_FADE : undefined}
       // Desktop: centred between the side columns (top to bottom too, on screens tall
       // enough for the story to sit in the left column). This area never changes size
       // when a chain opens; the camera moves instead, so nothing on the page jumps.
