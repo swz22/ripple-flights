@@ -43,7 +43,9 @@ interface ReplayViewProps {
 }
 
 export function ReplayView({ info, days }: ReplayViewProps) {
-  const { date, title } = info;
+  const { date, title, place } = info;
+  // "Dallas/Fort Worth, June 7, 2026" -> the date, shown on its own line on desktop.
+  const dateText = title.startsWith(`${place}, `) ? title.slice(place.length + 2) : null;
   const [day, setDay] = useState<ReplayDay | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,19 +65,27 @@ export function ReplayView({ info, days }: ReplayViewProps) {
 
   return (
     <main className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100">
-      {/* Lined up with the site menu above. */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 px-4 pt-1 sm:px-6">
+      {/* Lined up with the site menu above. Desktop: the left column, beside the map. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 px-4 pt-1 sm:px-6 desk:right-auto desk:w-[17.5rem] desk:pr-0">
         <div className="flex items-center gap-3">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
             Delay Replay
           </p>
           <DayPicker current={date} days={days} />
         </div>
-        <h1 className="mt-2 text-xl font-semibold tracking-tight text-balance sm:text-3xl">
-          {title}
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-balance sm:text-3xl desk:mt-4 desk:text-[1.75rem] desk:leading-[1.15]">
+          {dateText ? (
+            <>
+              {place}
+              <span className="desk:hidden">, </span>
+              <span className="desk:mt-1 desk:block desk:text-slate-400">{dateText}</span>
+            </>
+          ) : (
+            title
+          )}
         </h1>
         {day && (
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 [@media(max-height:500px)]:hidden">
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 desk:mt-4 [@media(max-height:500px)]:hidden">
             <Num>{percent(day.summary.source_late_share)}</Num> of {day.source_airport} departures
             left late and <Num>{percent(day.summary.source_cancel_share)}</Num> were cancelled.
             Planes carried <Num>{number(day.summary.spread_min)} minutes</Num> of that delay to{" "}
@@ -145,19 +155,38 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         </div>
       )}
       {!detail && (
-        <div className="pointer-events-none absolute top-8 right-6 hidden space-y-6 lg:landscape:block">
+        <div className="pointer-events-none absolute top-8 right-6 hidden space-y-6 lg:landscape:block desk:top-[0.5625rem]">
+          <h2 className="hidden text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80 desk:block">
+            Map key
+          </h2>
           <Legend sourceAirport={day.source_airport} />
           <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
+          {/* Tall desktops: here, beside the key, leaving the left column for the story. */}
+          <div className="hidden w-56 desk:block">
+            <SelectHint />
+          </div>
         </div>
       )}
       {!detail && (
         // Desktop: the hint and numbers sit in the left column, opposite the key, so the
         // map can sit centred between them.
-        <div className="pointer-events-none absolute bottom-36 left-6 hidden w-60 space-y-6 lg:landscape:block [@media(max-height:500px)]:!hidden">
-          <SelectHint />
-          <dl className="space-y-4">
-            <Stats day={day} stats={stats} />
-          </dl>
+        <div className="pointer-events-none absolute bottom-36 left-6 hidden w-64 space-y-6 lg:landscape:block [@media(max-height:500px)]:!hidden">
+          <div className="desk:hidden">
+            <SelectHint />
+          </div>
+          <div>
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80">
+              The ripple so far
+            </h2>
+            <dl className="mt-2 space-y-1.5">
+              <StatRow label="Planes in the air" value={number(stats.airborne)} />
+              <StatRow
+                label={`Delay passed on from ${day.source_airport}`}
+                value={`${number(stats.minutes)} min`}
+              />
+              <StatRow label="Airports reached" value={number(stats.airports)} />
+            </dl>
+          </div>
         </div>
       )}
       {detail && (
@@ -168,11 +197,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         aria-label="Replay controls"
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-4 pt-10 pb-6 sm:px-6"
       >
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between [@media(max-height:500px)]:hidden">
-          <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl lg:landscape:hidden">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:landscape:hidden [@media(max-height:500px)]:hidden">
+          <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
             <Stats day={day} stats={stats} />
           </dl>
-          {!detail && <SelectHint className="lg:landscape:hidden" />}
+          {!detail && <SelectHint />}
         </div>
         <Timeline
           start={model.start}
@@ -229,6 +258,16 @@ function Stats({
       />
       <Stat label="Airports reached" value={number(stats.airports)} />
     </>
+  );
+}
+
+/** A compact label-and-number row, styled like the "Hit hardest" list opposite. */
+function StatRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 border-b border-white/5 pb-1.5 text-xs">
+      <dt className="text-slate-400">{label}</dt>
+      <dd className="font-mono text-sm tabular-nums text-slate-100">{value}</dd>
+    </div>
   );
 }
 
