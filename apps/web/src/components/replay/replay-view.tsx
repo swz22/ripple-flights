@@ -130,7 +130,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
       {!detail && (
         // Phones: below the map, when there's room. The key needs less room
         // than the list, so short screens keep the key and drop the list.
-        <div className="pointer-events-none absolute inset-x-6 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
+        <div className="pointer-events-none absolute inset-x-4 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
           <Legend sourceAirport={day.source_airport} />
           <div className="[@media(max-height:919px)]:hidden">
             <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
@@ -139,13 +139,13 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
       )}
       {!detail && (
         // Tablets held upright: side by side, between the map and the controls.
-        <div className="pointer-events-none absolute inset-x-8 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
+        <div className="pointer-events-none absolute inset-x-6 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
           <Legend sourceAirport={day.source_airport} />
           <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
         </div>
       )}
       {!detail && (
-        <div className="pointer-events-none absolute top-8 right-8 hidden space-y-6 lg:landscape:block">
+        <div className="pointer-events-none absolute top-8 right-6 hidden space-y-6 lg:landscape:block">
           <Legend sourceAirport={day.source_airport} />
           <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
         </div>
@@ -156,7 +156,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
 
       <section
         aria-label="Replay controls"
-        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-6 pt-10 pb-6 sm:px-8"
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-4 pt-10 pb-6 sm:px-6"
       >
         <dl className="mb-4 grid grid-cols-3 gap-4 text-sm sm:max-w-xl [@media(max-height:500px)]:hidden">
           <Stat label="In the air" value={number(stats.airborne)} />

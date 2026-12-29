@@ -22,7 +22,7 @@ export default async function ReplayPage({ params }: PageProps<"/replay/[date]">
   return (
     // Always dark, with the site menu on top so visitors can get back to the rest of the site.
     <div className="theme-dark flex flex-1 flex-col bg-[#060a14]">
-      <SiteHeader width="full" />
+      <SiteHeader width="edge" />
       <ReplayView info={day} days={REPLAY_DAYS} />
     </div>
   );
