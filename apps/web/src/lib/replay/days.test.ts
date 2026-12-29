@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { causeSentence, findReplayDay, REPLAY_DAYS } from "./days";
+import { causeSentence, causeShares, findReplayDay, REPLAY_DAYS } from "./days";
 
 describe("replay days", () => {
   it("lists every exported day with a title and summary", () => {
@@ -22,5 +22,20 @@ describe("replay days", () => {
       "At DFW, airlines blamed 34% of the delay on weather and air traffic control, " +
         "52% on planes arriving late, and 14% on their own operations.",
     );
+  });
+
+  it("splits causes into three shares that add up to 100%", () => {
+    const day = findReplayDay("2026-06-07");
+    if (!day) throw new Error("missing day");
+    expect(causeShares(day).map((c) => [c.key, c.percent])).toEqual([
+      ["late_aircraft", 52],
+      ["airline", 14],
+      ["weather_traffic", 34],
+    ]);
+    for (const d of REPLAY_DAYS) {
+      const shares = causeShares(d);
+      expect(shares.reduce((sum, c) => sum + c.percent, 0)).toBe(100);
+      expect(shares.reduce((sum, c) => sum + c.share, 0)).toBeCloseTo(1);
+    }
   });
 });

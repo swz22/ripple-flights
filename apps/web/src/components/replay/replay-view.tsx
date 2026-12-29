@@ -14,6 +14,7 @@ import {
   topAirportsHit,
 } from "@/lib/replay/model";
 import type { ReplayDay, ReplayDayInfo } from "@/lib/replay/types";
+import { CauseBar } from "./cause-bar";
 import { ChainPanel } from "./chain-panel";
 import { DayPicker } from "./day-picker";
 import { ImpactList } from "./impact-list";
@@ -92,9 +93,13 @@ export function ReplayView({ info, days }: ReplayViewProps) {
             <Num>{number(day.summary.spread_airports)} other airports</Num>.
           </p>
         )}
-        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500 [@media(max-height:500px)]:hidden max-sm:hidden">
+        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500 desk:hidden [@media(max-height:500px)]:hidden max-sm:hidden">
           {causeSentence(info)}
         </p>
+        {/* Tall desktops: the same split as a bar, which reads faster in a narrow column. */}
+        <div className="mt-5 hidden desk:block">
+          <CauseBar day={info} />
+        </div>
       </header>
 
       {model && day && <Player model={model} day={day} />}
