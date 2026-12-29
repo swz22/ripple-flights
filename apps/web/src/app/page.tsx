@@ -53,7 +53,7 @@ export default async function Home() {
         >
           <div className="max-w-xl">
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
-              Flight delays, traced plane by plane
+              Flight delays traced plane by plane
             </p>
             <h1 className="mt-4 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
               See how one airport's bad day ripples across the country.
