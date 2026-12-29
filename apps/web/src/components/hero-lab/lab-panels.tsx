@@ -4,11 +4,15 @@ import type { HeroData } from "@/lib/replay/hero-data";
 import {
   CometRipples,
   CometRipplesMap,
+  CometRipplesStory,
   Comets,
   DotMatrixRipples,
   InkBloom,
   MapRipples,
+  type StoryExtras,
 } from "./designs";
+
+const STORY_ID = "story";
 
 const DESIGNS = [
   {
@@ -53,10 +57,12 @@ export function LabPanels({
   data,
   outline,
   borders,
+  extras,
 }: {
   data: HeroData;
   outline: string;
   borders: string;
+  extras: StoryExtras;
 }) {
   return (
     <main className="theme-dark min-h-screen bg-[#060a14] px-6 py-10">
@@ -67,6 +73,19 @@ export function LabPanels({
           Hidden page: not linked from the site.
         </p>
         <div className="mt-8 space-y-14">
+          <section id={STORY_ID} aria-labelledby={`${STORY_ID}-title`}>
+            <h2 id={`${STORY_ID}-title`} className="text-lg font-medium">
+              7. Option 6 plus clock, ending, calmer peaks, phone tuning, labels and click-through
+            </h2>
+            <p className="mt-1 max-w-3xl text-sm text-slate-400">
+              A clock and running count; the day's totals at the end; no stacked ripples at the same
+              airport; fewer comets on phones; brief labels on the six biggest airports; click to
+              open the full replay.
+            </p>
+            <div className="mt-4 aspect-[975/610] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#060a14]">
+              <CometRipplesStory data={data} outline={outline} borders={borders} extras={extras} />
+            </div>
+          </section>
           {DESIGNS.map(({ id, name, note, Component }) => (
             <section key={id} id={id} aria-labelledby={`${id}-title`}>
               <h2 id={`${id}-title`} className="text-lg font-medium">

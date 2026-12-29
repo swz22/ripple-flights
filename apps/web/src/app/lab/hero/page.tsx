@@ -12,11 +12,26 @@ export const metadata: Metadata = {
 
 async function labData() {
   "use cache";
-  const day = await loadDay(REPLAY_DAYS[0].date);
-  return heroData(day);
+  const featured = REPLAY_DAYS[0];
+  const day = await loadDay(featured.date);
+  const tzLabel =
+    new Intl.DateTimeFormat("en-US", { timeZone: day.time_zone, timeZoneName: "short" })
+      .formatToParts(new Date(day.t0_utc))
+      .find((p) => p.type === "timeZoneName")?.value ?? "";
+  return {
+    data: heroData(day),
+    extras: {
+      tzLabel,
+      totals: { airports: featured.summary.spread_airports, minutes: featured.summary.spread_min },
+      href: `/replay/${featured.date}`,
+      sourceCode: featured.airport,
+      label: `Watch the full replay of ${featured.title}`,
+    },
+  };
 }
 
 /** A hidden page for comparing home page hero designs. Not linked from the site. */
 export default async function HeroLabPage() {
-  return <LabPanels data={await labData()} outline={US_OUTLINE} borders={US_BORDERS} />;
+  const { data, extras } = await labData();
+  return <LabPanels data={data} extras={extras} outline={US_OUTLINE} borders={US_BORDERS} />;
 }
