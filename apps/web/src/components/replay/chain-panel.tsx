@@ -16,11 +16,13 @@ function lateLabel(minutes: number) {
 
 interface ChainPanelProps {
   detail: ChainDetail;
+  /** The airport this replay is about, e.g. "DFW". */
+  replayAirport: string;
   timeZoneLabel: string;
   onClose: () => void;
 }
 
-export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) {
+export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: ChainPanelProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -28,6 +30,9 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
   }, [onClose]);
 
   const isChain = detail.legs.length > 1;
+  // Any plane can be clicked, so some chains began elsewhere; say so instead of letting
+  // them pass as part of this airport's story.
+  const elsewhere = isChain && detail.sourceAirport !== replayAirport;
 
   return (
     <aside
@@ -40,16 +45,27 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80">
-            {isChain ? "Delay chain" : "Flight"}
+            {elsewhere
+              ? `Not part of ${replayAirport}'s ripple`
+              : isChain
+                ? "Delay chain"
+                : "Flight"}
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">
             {detail.tail ? `Aircraft ${detail.tail}` : "Unknown aircraft"}
           </h2>
           {isChain && (
             <p className="mt-1 text-sm text-slate-400">
-              Delay began at {detail.sourceAirport}. Passed on{" "}
-              <span className="text-slate-100">{detail.totalCarried} min</span> of delay across{" "}
-              {detail.legs.length - 1} later {detail.legs.length === 2 ? "flight" : "flights"}.
+              Delay began at {detail.sourceAirport}
+              {elsewhere && (
+                <>
+                  , <span className="text-slate-100">not {replayAirport}</span>: one of the day's
+                  other delays
+                </>
+              )}
+              . Passed on <span className="text-slate-100">{detail.totalCarried} min</span> of delay
+              across {detail.legs.length - 1} later{" "}
+              {detail.legs.length === 2 ? "flight" : "flights"}.
             </p>
           )}
         </div>

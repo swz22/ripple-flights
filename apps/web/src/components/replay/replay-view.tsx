@@ -201,7 +201,12 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         </div>
       )}
       {detail && (
-        <ChainPanel detail={detail} timeZoneLabel={timeZoneLabel(day)} onClose={closePanel} />
+        <ChainPanel
+          detail={detail}
+          replayAirport={day.source_airport}
+          timeZoneLabel={timeZoneLabel(day)}
+          onClose={closePanel}
+        />
       )}
 
       <section
