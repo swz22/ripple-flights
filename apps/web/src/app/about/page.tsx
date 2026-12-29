@@ -59,258 +59,301 @@ const PIPELINE = [
   },
 ];
 
+/** The page's sections, for the "On this page" list. Ids match each Section below. */
+const CONTENTS = [
+  { id: "data", label: "The data" },
+  { id: "chains", label: "Following a plane" },
+  { id: "checking", label: "Checking the model" },
+  { id: "findings", label: "What the data shows" },
+  { id: "built", label: "How it's built" },
+  { id: "trade-offs", label: "Trade-offs" },
+  { id: "limits", label: "Limits" },
+];
+
 export default function AboutPage() {
   const replay = REPLAY_DAYS[0];
   return (
     <>
       <SiteHeader />
-      <main className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.reading}`}>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300/80">
-          How it's built
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-balance">
-          Tracing a delay from one plane to the next
-        </h1>
-        <p className="mt-5 text-lg leading-relaxed text-muted">
-          When a storm hits a big airport, delays don't stay there. Late planes fly on to other
-          cities and make those flights late too. Ripple follows every US airliner through its day
-          to show where delays start and how far they travel.
-        </p>
-
-        <Section title="The data">
-          <p>
-            Every domestic flight by a major US airline, from the Bureau of Transportation
-            Statistics: <Strong>5.9 million flights</Strong> from January to October 2026, across
-            361 airports and 13 airlines. Each record has the scheduled and actual times, the
-            plane's tail number, and how the airline explained any delay of 15 minutes or more.
-          </p>
-          <p>
-            Airport locations come from OurAirports. The{" "}
-            <Link href="/live" className="underline underline-offset-4">
-              live map
-            </Link>{" "}
-            uses aircraft positions from{" "}
-            <a href="https://adsb.fi" className="underline underline-offset-4">
-              adsb.fi
-            </a>
-            , a community network of receivers, and airport status from the FAA. Everything is
-            public, and nothing is estimated from private sources.
-          </p>
-        </Section>
-
-        <Section title="Following a plane through its day">
-          <p>
-            Each plane's flights are put in order using its tail number. When a plane lands late and
-            then takes off again, the delay is split three ways:
-          </p>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <Term name="Absorbed">
-              Soaked up by spare time on the ground, beyond a minimum turnaround.
-            </Term>
-            <Term name="Carried">Passed on to the plane's next departure.</Term>
-            <Term name="New">
-              Extra delay that started at that airport, such as weather or a crew problem.
-            </Term>
-          </dl>
-          <p>
-            A <Strong>delay chain</Strong> is a run of flights that keep carrying delay forward.
-            Here is a real one from the{" "}
-            <Link href={`/replay/${replay.date}`} className="underline underline-offset-4">
-              June 7 replay
-            </Link>
-            :
-          </p>
-          <ol className="space-y-2">
-            {EXAMPLE_CHAIN.map((leg) => (
-              <li key={leg.flight} className="rounded-xl border border-current/10 p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-medium">{leg.route}</span>
-                  <span className="text-xs text-muted">{leg.flight}</span>
-                </div>
-                <p className="mt-1 text-sm">
-                  Left <Strong>{leg.left} min late</Strong>. {leg.note}
-                </p>
-              </li>
-            ))}
-          </ol>
-          <p>
-            That one plane passed on <Strong>131 minutes</Strong> of delay in a single afternoon.
-            Across all ten months, <Strong>16% of flights</Strong> left late partly because their
-            plane arrived late.
-          </p>
-        </Section>
-
-        <Section title="Checking the model against the airlines">
-          <p>
-            The split depends on one assumption: how long a plane needs on the ground before it can
-            leave again. Real turnarounds range from about 25 minutes for regional jets to over an
-            hour for wide-bodies.
-          </p>
-          <p>
-            Airlines separately report how much of each late flight was caused by a late incoming
-            plane. That gives an independent check. I tried several turnaround times on July 2026
-            and compared:
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <caption className="sr-only">
-                Agreement between Ripple's model and airline reports for different turnaround
-                assumptions, July 2026
-              </caption>
-              <thead>
-                <tr className="border-b border-current/15 text-left text-xs text-muted">
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Minimum turnaround
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Agrees a late plane contributed
-                  </th>
-                  <th scope="col" className="py-2 font-medium">
-                    Model total vs. airlines' total
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="font-mono tabular-nums">
-                {CALIBRATION.map((row) => (
-                  <tr
-                    key={row.minTurn}
-                    className={`border-b border-current/5 ${row.chosen ? "bg-sky-500/10 font-semibold" : ""}`}
+      {/* Large screens: a sticky contents list beside a wider text column. */}
+      <main
+        className={`mx-auto w-full pt-8 pb-24 lg:grid lg:grid-cols-[12rem_minmax(0,46rem)] lg:justify-center lg:gap-16 ${PAGE_WIDTH.wide}`}
+      >
+        <nav aria-label="On this page" className="hidden lg:block">
+          <div className="sticky top-8 pt-1">
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">
+              On this page
+            </p>
+            <ul className="mt-4 space-y-2.5 border-l border-current/10 text-sm">
+              {CONTENTS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={`#${item.id}`}
+                    className="-ml-px block border-l border-transparent pl-4 text-muted transition-colors hover:border-current hover:text-foreground"
                   >
-                    <td className="py-2 pr-4">
-                      {row.minTurn} min{row.chosen ? " (used)" : ""}
-                    </td>
-                    <td className="py-2 pr-4">{row.agree}%</td>
-                    <td className="py-2">{row.totals}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
-          <p>
-            Agreement stops improving at <Strong>50 minutes</Strong>, so that's what Ripple uses.
-            Across all ten months it agrees with the airlines <Strong>83% of the time</Strong>. Its
-            totals come to about 81% of theirs, on purpose: it only counts delay up to how late the
-            next flight actually left, while airlines measure against arrival time.
+        </nav>
+        <article className="mx-auto max-w-2xl lg:max-w-none">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300/80">
+            How it's built
           </p>
-        </Section>
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-balance">
+            Tracing a delay from one plane to the next
+          </h1>
+          <p className="mt-5 max-w-[62ch] text-lg leading-relaxed text-muted">
+            When a storm hits a big airport, delays don't stay there. Late planes fly on to other
+            cities and make those flights late too. Ripple follows every US airliner through its day
+            to show where delays start and how far they travel.
+          </p>
 
-        <Section title="What the data shows">
-          <ul className="list-disc space-y-2 pl-5">
-            <li>
-              <Strong>Late planes are the biggest single cause of delay:</Strong> 40.5% of delay
-              minutes, ahead of airline operations (32.7%), air traffic control (20.7%) and weather
-              (6.0%). Most delay is inherited, not created.
-            </li>
-            <li>
-              <Strong>Some networks pass delay on more than others.</Strong> 28% of Southwest
-              flights carried delay in from the plane's previous flight, against 9% for Delta and 8%
-              for United. Southwest flies planes through many cities a day instead of out and back
-              from a hub, so one late start touches more places.
-            </li>
-            <li>
-              <Strong>Smaller airports can spread delay just as badly.</Strong> Ranked by delay
-              passed on per departure, the worst days of 2026 were at Chicago Midway and St. Louis,
-              with Milwaukee and Dallas Love Field close behind, not the giant hubs.
-            </li>
-          </ul>
-        </Section>
+          <Section id="data" title="The data">
+            <p>
+              Every domestic flight by a major US airline, from the Bureau of Transportation
+              Statistics: <Strong>5.9 million flights</Strong> from January to October 2026, across
+              361 airports and 13 airlines. Each record has the scheduled and actual times, the
+              plane's tail number, and how the airline explained any delay of 15 minutes or more.
+            </p>
+            <p>
+              Airport locations come from OurAirports. The{" "}
+              <Link href="/live" className="underline underline-offset-4">
+                live map
+              </Link>{" "}
+              uses aircraft positions from{" "}
+              <a href="https://adsb.fi" className="underline underline-offset-4">
+                adsb.fi
+              </a>
+              , a community network of receivers, and airport status from the FAA. Everything is
+              public, and nothing is estimated from private sources.
+            </p>
+          </Section>
 
-        <Section title="How it's built">
-          <ol className="grid gap-3 sm:grid-cols-2">
-            {PIPELINE.map((step, i) => (
-              <li key={step.title} className="rounded-xl border border-current/10 p-4">
-                <p className="text-xs text-muted">Step {i + 1}</p>
-                <p className="mt-1 font-medium">{step.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-muted">{step.body}</p>
+          <Section id="chains" title="Following a plane through its day">
+            <p>
+              Each plane's flights are put in order using its tail number. When a plane lands late
+              and then takes off again, the delay is split three ways:
+            </p>
+            <dl className="grid gap-3 sm:grid-cols-3">
+              <Term name="Absorbed">
+                Soaked up by spare time on the ground, beyond a minimum turnaround.
+              </Term>
+              <Term name="Carried">Passed on to the plane's next departure.</Term>
+              <Term name="New">
+                Extra delay that started at that airport, such as weather or a crew problem.
+              </Term>
+            </dl>
+            <p>
+              A <Strong>delay chain</Strong> is a run of flights that keep carrying delay forward.
+              Here is a real one from the{" "}
+              <Link href={`/replay/${replay.date}`} className="underline underline-offset-4">
+                June 7 replay
+              </Link>
+              :
+            </p>
+            <ol className="space-y-2">
+              {EXAMPLE_CHAIN.map((leg) => (
+                <li key={leg.flight} className="rounded-xl border border-current/10 p-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium">{leg.route}</span>
+                    <span className="text-xs text-muted">{leg.flight}</span>
+                  </div>
+                  <p className="mt-1 text-sm">
+                    Left <Strong>{leg.left} min late</Strong>. {leg.note}
+                  </p>
+                </li>
+              ))}
+            </ol>
+            <p>
+              That one plane passed on <Strong>131 minutes</Strong> of delay in a single afternoon.
+              Across all ten months, <Strong>16% of flights</Strong> left late partly because their
+              plane arrived late.
+            </p>
+          </Section>
+
+          <Section id="checking" title="Checking the model against the airlines">
+            <p>
+              The split depends on one assumption: how long a plane needs on the ground before it
+              can leave again. Real turnarounds range from about 25 minutes for regional jets to
+              over an hour for wide-bodies.
+            </p>
+            <p>
+              Airlines separately report how much of each late flight was caused by a late incoming
+              plane. That gives an independent check. I tried several turnaround times on July 2026
+              and compared:
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <caption className="sr-only">
+                  Agreement between Ripple's model and airline reports for different turnaround
+                  assumptions, July 2026
+                </caption>
+                <thead>
+                  <tr className="border-b border-current/15 text-left text-xs text-muted">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Minimum turnaround
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Agrees a late plane contributed
+                    </th>
+                    <th scope="col" className="py-2 font-medium">
+                      Model total vs. airlines' total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono tabular-nums">
+                  {CALIBRATION.map((row) => (
+                    <tr
+                      key={row.minTurn}
+                      className={`border-b border-current/5 ${row.chosen ? "bg-sky-500/10 font-semibold" : ""}`}
+                    >
+                      <td className="py-2 pr-4">
+                        {row.minTurn} min{row.chosen ? " (used)" : ""}
+                      </td>
+                      <td className="py-2 pr-4">{row.agree}%</td>
+                      <td className="py-2">{row.totals}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Agreement stops improving at <Strong>50 minutes</Strong>, so that's what Ripple uses.
+              Across all ten months it agrees with the airlines <Strong>83% of the time</Strong>.
+              Its totals come to about 81% of theirs, on purpose: it only counts delay up to how
+              late the next flight actually left, while airlines measure against arrival time.
+            </p>
+          </Section>
+
+          <Section id="findings" title="What the data shows">
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                <Strong>Late planes are the biggest single cause of delay:</Strong> 40.5% of delay
+                minutes, ahead of airline operations (32.7%), air traffic control (20.7%) and
+                weather (6.0%). Most delay is inherited, not created.
               </li>
-            ))}
-          </ol>
-          <ul className="list-disc space-y-2 pl-5">
-            <li>
-              <Strong>Data pipeline:</Strong> Python with Polars. A month of flights is cleaned and
-              traced in under a second.
-            </li>
-            <li>
-              <Strong>Website:</Strong> Next.js and TypeScript, with deck.gl drawing about 3,000
-              moving planes and hundreds of trails on the GPU.
-            </li>
-            <li>
-              <Strong>Live data:</Strong> fetched on the server and shared by every visitor.
-              Aircraft are fetched area by area, at least 1.1 seconds apart and at most every 90
-              seconds, well inside adsb.fi's limit of one request a second, and only while someone
-              is watching. If adsb.fi asks to slow down, the map stops asking and says so.
-            </li>
-            <li>
-              <Strong>Quality:</Strong> tests for the pipeline, API and animation logic, run with
-              linting and type checks on every push.
-            </li>
-          </ul>
-        </Section>
+              <li>
+                <Strong>Some networks pass delay on more than others.</Strong> 28% of Southwest
+                flights carried delay in from the plane's previous flight, against 9% for Delta and
+                8% for United. Southwest flies planes through many cities a day instead of out and
+                back from a hub, so one late start touches more places.
+              </li>
+              <li>
+                <Strong>Smaller airports can spread delay just as badly.</Strong> Ranked by delay
+                passed on per departure, the worst days of 2026 were at Chicago Midway and St.
+                Louis, with Milwaukee and Dallas Love Field close behind, not the giant hubs.
+              </li>
+            </ul>
+          </Section>
 
-        <Section title="Trade-offs">
-          <ul className="list-disc space-y-2 pl-5">
-            <li>
-              <Strong>Static files instead of a server.</Strong> Past days never change, so each
-              replay is computed once and served as a file. Hosting is free and nothing can go down.
-              Each day is 1.7 MB, about 450 KB once compressed, stored as parallel columns rather
-              than one object per flight.
-            </li>
-            <li>
-              <Strong>A drawn map instead of a map service.</Strong> The US is drawn from public
-              state shapes in a classic news-graphic projection. No API keys, no usage fees, and
-              full control over the look. The cost: no zooming into streets, which this story
-              doesn't need.
-            </li>
-            <li>
-              <Strong>Computing on the visitor's device.</Strong> Each frame works out positions for
-              20,000 flights in the browser. It's fast on modern laptops and phones, and keeps the
-              files small.
-            </li>
-          </ul>
-        </Section>
+          <Section id="built" title="How it's built">
+            <ol className="grid gap-3 sm:grid-cols-2">
+              {PIPELINE.map((step, i) => (
+                <li key={step.title} className="rounded-xl border border-current/10 p-4">
+                  <p className="text-xs text-muted">Step {i + 1}</p>
+                  <p className="mt-1 font-medium">{step.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">{step.body}</p>
+                </li>
+              ))}
+            </ol>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                <Strong>Data pipeline:</Strong> Python with Polars. A month of flights is cleaned
+                and traced in under a second.
+              </li>
+              <li>
+                <Strong>Website:</Strong> Next.js and TypeScript, with deck.gl drawing about 3,000
+                moving planes and hundreds of trails on the GPU.
+              </li>
+              <li>
+                <Strong>Live data:</Strong> fetched on the server and shared by every visitor.
+                Aircraft are fetched area by area, at least 1.1 seconds apart and at most every 90
+                seconds, well inside adsb.fi's limit of one request a second, and only while someone
+                is watching. If adsb.fi asks to slow down, the map stops asking and says so.
+              </li>
+              <li>
+                <Strong>Quality:</Strong> tests for the pipeline, API and animation logic, run with
+                linting and type checks on every push.
+              </li>
+            </ul>
+          </Section>
 
-        <Section title="Limits">
-          <ul className="list-disc space-y-2 pl-5">
-            <li>
-              Chains follow <Strong>aircraft only</Strong>. BTS doesn't record crews, so delays
-              passed on by late pilots or flight attendants aren't traced.
-            </li>
-            <li>
-              The 50-minute turnaround is one number for every plane, so chains for very small or
-              very large aircraft are approximate.
-            </li>
-            <li>Delay causes are what airlines report, and airlines decide how to label them.</li>
-            <li>
-              Puerto Rico, Guam and the Virgin Islands don't fit the map projection, and routes to
-              Alaska and Hawaii are hidden because those states are drawn as insets. Together these
-              are about 1% of flights.
-            </li>
-            <li>
-              BTS publishes each month about two months later, so replays and airport pages run
-              through October 2026. The live map shows airliners over the continental US only, and
-              its aircraft data comes from adsb.fi's free service, which can pause.
-            </li>
-          </ul>
-        </Section>
+          <Section id="trade-offs" title="Trade-offs">
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                <Strong>Static files instead of a server.</Strong> Past days never change, so each
+                replay is computed once and served as a file. Hosting is free and nothing can go
+                down. Each day is 1.7 MB, about 450 KB once compressed, stored as parallel columns
+                rather than one object per flight.
+              </li>
+              <li>
+                <Strong>A drawn map instead of a map service.</Strong> The US is drawn from public
+                state shapes in a classic news-graphic projection. No API keys, no usage fees, and
+                full control over the look. The cost: no zooming into streets, which this story
+                doesn't need.
+              </li>
+              <li>
+                <Strong>Computing on the visitor's device.</Strong> Each frame works out positions
+                for 20,000 flights in the browser. It's fast on modern laptops and phones, and keeps
+                the files small.
+              </li>
+            </ul>
+          </Section>
 
-        <p className="mt-14 text-sm text-muted">
-          The full source code, pipeline and tests are on{" "}
-          <a href={GITHUB_URL} className="underline underline-offset-4 hover:text-foreground">
-            GitHub
-          </a>
-          .
-        </p>
+          <Section id="limits" title="Limits">
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                Chains follow <Strong>aircraft only</Strong>. BTS doesn't record crews, so delays
+                passed on by late pilots or flight attendants aren't traced.
+              </li>
+              <li>
+                The 50-minute turnaround is one number for every plane, so chains for very small or
+                very large aircraft are approximate.
+              </li>
+              <li>Delay causes are what airlines report, and airlines decide how to label them.</li>
+              <li>
+                Puerto Rico, Guam and the Virgin Islands don't fit the map projection, and routes to
+                Alaska and Hawaii are hidden because those states are drawn as insets. Together
+                these are about 1% of flights.
+              </li>
+              <li>
+                BTS publishes each month about two months later, so replays and airport pages run
+                through October 2026. The live map shows airliners over the continental US only, and
+                its aircraft data comes from adsb.fi's free service, which can pause.
+              </li>
+            </ul>
+          </Section>
+
+          <p className="mt-14 text-sm text-muted">
+            The full source code, pipeline and tests are on{" "}
+            <a href={GITHUB_URL} className="underline underline-offset-4 hover:text-foreground">
+              GitHub
+            </a>
+            .
+          </p>
+        </article>
       </main>
       <SiteFooter />
     </>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="mt-14">
+    <section id={id} className="mt-14 scroll-mt-8">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      <div className="mt-4 space-y-4 leading-relaxed">{children}</div>
+      <div className="mt-4 space-y-4 leading-relaxed [&>p]:max-w-[68ch]">{children}</div>
     </section>
   );
 }
