@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePrefersReducedMotion } from "@/components/map/us-base";
 import { causeSentence } from "@/lib/replay/days";
 import { loadReplayDay } from "@/lib/replay/load";
 import {
@@ -11,6 +12,7 @@ import {
   progress,
   type ReplayModel,
   rippleTotals,
+  storyStart,
   topAirportsHit,
 } from "@/lib/replay/model";
 import type { ReplayDay, ReplayDayInfo } from "@/lib/replay/types";
@@ -119,7 +121,11 @@ export function ReplayView({ info, days }: ReplayViewProps) {
 }
 
 function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
-  const playback = usePlayback(model.start, model.end);
+  // Open just before the delays begin, playing, so the first thing visitors see is the
+  // story moving. With reduced motion, it waits at the same moment for them to press play.
+  const reducedMotion = usePrefersReducedMotion();
+  const begin = useMemo(() => storyStart(model), [model]);
+  const playback = usePlayback(model.start, model.end, { begin, autoplay: !reducedMotion });
   const { time } = playback;
   const [selectedFlight, setSelectedFlight] = useState<number | null>(null);
   const detail = useMemo(
