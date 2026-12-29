@@ -10,7 +10,6 @@ See how US flight delays start, spread and ripple across the country.
 - **Airport insights:** on-time rates, the best and worst times to fly, and what causes delays.
 - **Live view:** current air traffic and FAA delay status.
 - **Delay risk:** the chance of a delay for an airline, route and time, with the model's reasons.
-- **Ask the data:** plain-English questions answered with real queries you can inspect.
 
 ## Repo layout
 
