@@ -3,12 +3,11 @@
 import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import {
   baseLayers,
   CARTESIAN,
   MAP_VIEW,
-  useFitZoom,
   useMapGeneration,
   usePrefersReducedMotion,
 } from "@/components/map/us-base";
@@ -24,6 +23,33 @@ import {
   sliceCurve,
 } from "@/lib/replay/model";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/replay/projection";
+import { boxOf, type CameraView, fitBox, type Region, uncoveredRegion, useCamera } from "./camera";
+
+const WHOLE_MAP = { minX: 0, minY: 0, maxX: MAP_WIDTH, maxY: MAP_HEIGHT };
+
+const FADE = "transparent, black 48px, black calc(100% - 48px), transparent";
+const EDGE_FADE = {
+  maskImage: `linear-gradient(to right, ${FADE}), linear-gradient(to bottom, ${FADE})`,
+  maskComposite: "intersect",
+  WebkitMaskImage: `linear-gradient(to right, ${FADE}), linear-gradient(to bottom, ${FADE})`,
+  WebkitMaskComposite: "source-in",
+} as const;
+
+/** Size of the map's drawing area, kept up to date as the window changes. */
+function useAreaSize() {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [el, ref] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setSize({ width, height });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return { ref, el, size };
+}
 
 /** How long a ripple trail stays bright after the plane lands, in minutes. */
 const TRAIL_FADE_MIN = 120;
@@ -109,7 +135,7 @@ interface ReplayMapProps {
 }
 
 export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
-  const { ref, zoom } = useFitZoom();
+  const { ref, el, size } = useAreaSize();
   const reducedMotion = usePrefersReducedMotion();
   const generation = useMapGeneration();
   // Fresh layers for every fresh map; see useMapGeneration.
@@ -123,6 +149,33 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
       return f ? [{ index: i, path: curvePath(f.from, f.control, f.to, 1) }] : [];
     });
   }, [model, selected]);
+
+  // The part of the map the chain panel leaves uncovered, measured once it is on screen.
+  const [region, setRegion] = useState<Region | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measured when the chain or the area changes
+  useLayoutEffect(() => {
+    if (!el) return;
+    const panel = selected ? document.querySelector("[data-chain-panel]") : null;
+    setRegion(uncoveredRegion(el.getBoundingClientRect(), panel?.getBoundingClientRect() ?? null));
+  }, [el, selected, size]);
+
+  const goal: CameraView = useMemo(() => {
+    if (!size.width) return { target: [MAP_WIDTH / 2, MAP_HEIGHT / 2], zoom: 0 };
+    const full = { left: 0, top: 0, ...size };
+    const area = region ?? full;
+    const wholeMap = fitBox(WHOLE_MAP, area, size, { margin: 0.02 });
+    const chain = boxOf(highlight.map((h) => h.path));
+    if (!chain) return wholeMap;
+    // Frame the selected chain where the panel doesn't cover it: never further out than
+    // the whole map, and never more than twice the normal scale, so you keep your bearings.
+    const normalZoom = fitBox(WHOLE_MAP, full, size, { margin: 0.02 }).zoom;
+    return fitBox(chain, area, size, {
+      margin: 0.12,
+      minZoom: wholeMap.zoom,
+      maxZoom: normalZoom + 1,
+    });
+  }, [region, size, highlight]);
+  const view = useCamera(goal, selected ? selected.join(",") : "", reducedMotion);
 
   const layers = useMemo(() => {
     const dimmed = selected !== null;
@@ -214,15 +267,18 @@ export function ReplayMap({ model, time, selected, onSelect }: ReplayMapProps) {
   return (
     <div
       ref={ref}
+      // Zoomed in on a chain, the map runs past its area: fade the edges instead of
+      // cutting them off in a hard line.
+      style={selected ? EDGE_FADE : undefined}
       // Desktop: centred between the side columns (top to bottom too, on screens tall
-      // enough for the story to sit in the left column), or moved clear of the chain
-      // panel while one is open, so the panel never covers the chain it describes.
-      className={`absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 desk-short:top-48 desk-short:bottom-24 desk:top-2 desk:bottom-28 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28 ${selected ? "lg:landscape:right-[26rem] desk-short:left-6 desk:left-72" : "lg:landscape:inset-x-72"}`}
+      // enough for the story to sit in the left column). This area never changes size
+      // when a chain opens; the camera moves instead, so nothing on the page jumps.
+      className="absolute inset-x-0 top-36 h-64 sm:top-52 sm:bottom-32 sm:h-auto sm:portrait:bottom-80 lg:landscape:inset-x-72 desk-short:top-48 desk-short:bottom-24 desk:top-2 desk:bottom-28 [@media(max-height:500px)]:top-20 [@media(max-height:500px)]:bottom-28"
     >
       <DeckGL
         key={generation}
         views={MAP_VIEW}
-        initialViewState={{ target: [MAP_WIDTH / 2, MAP_HEIGHT / 2, 0], zoom }}
+        viewState={{ target: [view.target[0], view.target[1], 0], zoom: view.zoom }}
         layers={layers}
         pickingRadius={8}
         onClick={(info: PickingInfo<Plane | Trail>) => onSelect(info.object?.index ?? null)}
