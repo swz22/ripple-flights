@@ -223,10 +223,14 @@ export default function AboutPage() {
               </table>
             </div>
             <p>
-              Agreement stops improving at <Strong>50 minutes</Strong>, so that's what Ripple uses.
-              Across all ten months it agrees with the airlines <Strong>83% of the time</Strong>.
-              Its totals come to about 81% of theirs, on purpose: it only counts delay up to how
-              late the next flight actually left, while airlines measure against arrival time.
+              Agreement stops improving at <Strong>50 minutes</Strong>. Longer turnarounds agree
+              just as often and bring the totals closer to the airlines', but only by assuming every
+              plane needs that long on the ground. Most of these flights are narrow-body and
+              regional jets that turn around faster, so Ripple uses the shortest value that reaches
+              the best agreement. Across all ten months it agrees with the airlines{" "}
+              <Strong>83% of the time</Strong>. Its totals come to about 81% of theirs, on purpose:
+              it only counts delay up to how late the next flight actually left, while airlines
+              measure against arrival time.
             </p>
           </Section>
 
@@ -235,7 +239,7 @@ export default function AboutPage() {
               <li>
                 <Strong>Late planes are the biggest single cause of delay:</Strong> 40.5% of delay
                 minutes, ahead of airline operations (32.7%), air traffic control (20.7%) and
-                weather (6.0%). Most delay is inherited, not created.
+                weather (6.0%). About two-fifths of all delay is inherited from an earlier flight.
               </li>
               <li>
                 <Strong>Some networks pass delay on more than others.</Strong> 28% of Southwest
