@@ -11,6 +11,8 @@
   --background: #f7f8fb;
   --foreground: #0b1220;
   --muted: #5b6478;
+  /* Keyboard focus ring: at least 3:1 against the background (3.8:1 here, 9:1 on dark). */
+  --focus-ring: #0084d1;
 }
 
 @theme inline {
@@ -26,6 +28,16 @@
     --background: #070b14;
     --foreground: #e8ecf4;
     --muted: #8a93a8;
+    --focus-ring: #38bdf8;
+  }
+}
+
+/* One focus ring everywhere, so no control falls back to the browser's thin default.
+   In the base layer, so a component's own focus classes still win. */
+@layer base {
+  :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 }
 
@@ -101,6 +113,7 @@ body {
   --background: #070b14;
   --foreground: #e8ecf4;
   --muted: #8a93a8;
+  --focus-ring: #38bdf8;
   color-scheme: dark;
   color: var(--foreground);
 }
