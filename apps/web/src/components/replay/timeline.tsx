@@ -12,8 +12,6 @@ interface TimelineProps {
   playing: boolean;
   speed: number;
   timeZoneLabel: string;
-  /** True while the quiet hours are being fast-forwarded. */
-  cruising?: boolean;
   onToggle: () => void;
   onSeek: (time: number) => void;
   onSpeed: (speed: number) => void;
@@ -26,7 +24,6 @@ export function Timeline({
   playing,
   speed,
   timeZoneLabel,
-  cruising = false,
   onToggle,
   onSeek,
   onSpeed,
@@ -59,11 +56,6 @@ export function Timeline({
           <p className="font-mono text-xl tabular-nums tracking-tight text-slate-50 sm:text-2xl">
             {formatClock(time)}
             <span className="ml-2 font-sans text-xs text-slate-400">{timeZoneLabel}</span>
-            {cruising && (
-              <span className="ml-3 rounded-full bg-sky-300/10 px-2 py-0.5 align-middle font-sans text-[11px] text-sky-200">
-                Fast-forwarding the quiet hours
-              </span>
-            )}
           </p>
           <fieldset className="flex gap-1">
             <legend className="sr-only">Playback speed</legend>

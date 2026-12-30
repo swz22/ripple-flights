@@ -13,7 +13,6 @@ import {
   progress,
   rippleTotals,
   sliceCurve,
-  storyStart,
   topAirportsHit,
 } from "./model";
 import type { ReplayDay } from "./types";
@@ -144,16 +143,6 @@ describe("buildModel", () => {
     expect(topAirportsHit(model, 850)).toEqual([
       { index: 1, code: "DEN", city: "Denver", minutes: 60 },
     ]);
-  });
-
-  it("starts the story an hour before the delay starts spreading, on the half hour", () => {
-    // The tiny day's only carrying flight is DFW -> DEN, passing on 60 min.
-    const carrying = model.ripple.filter((l) => l.carried > 0);
-    const onset = Math.min(...carrying.map((l) => l.dep));
-    expect(storyStart(model)).toBe(Math.max(model.start, Math.floor((onset - 60) / 30) * 30));
-    expect(storyStart(model)).toBeLessThan(onset);
-    // No delay passed on: start at the beginning of the day.
-    expect(storyStart({ ...model, ripple: [] })).toBe(model.start);
   });
 
   it("finds the biggest chain through an airport, once it has happened", () => {

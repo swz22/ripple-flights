@@ -250,26 +250,6 @@ export function topAirportsHit(model: ReplayModel, time: number, limit = 5) {
 }
 
 /**
- * Where playback should begin: an hour before the source airport's delay really starts
- * spreading (the first 5% of the minutes it passed on), on the half hour. Visitors land
- * just before the story instead of on an empty map at the start of the day.
- */
-export function storyStart(model: ReplayModel): number {
-  const carrying = model.ripple.filter((leg) => leg.carried > 0).sort((a, b) => a.dep - b.dep);
-  const total = carrying.reduce((sum, leg) => sum + leg.carried, 0);
-  if (total === 0) return model.start;
-  let sum = 0;
-  let onset = carrying[0].dep;
-  for (const leg of carrying) {
-    sum += leg.carried;
-    onset = leg.dep;
-    if (sum >= total * 0.05) break;
-  }
-  const lead = Math.floor((onset - 60) / 30) * 30;
-  return Math.max(model.start, Math.min(model.end, lead));
-}
-
-/**
  * The flight that carried the most of the source airport's delay out of `airport` so far:
  * the "Hit hardest" list opens its chain, giving keyboard users a way into the chains.
  */
