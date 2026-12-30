@@ -123,7 +123,7 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
         ))}
       </ol>
 
-      <p className="mt-3 text-[11px] text-slate-500">All times {timeZoneLabel}.</p>
+      <p className="mt-3 text-[11px] text-slate-400">All times {timeZoneLabel}.</p>
 
       {isChain && detail.after && detail.after.carried === 0 && (
         <p className="mt-3 border-t border-white/10 pt-3 text-xs text-slate-400">
@@ -141,7 +141,7 @@ function Leg({ leg, first, isChain }: { leg: ChainLeg; first: boolean; isChain: 
     <li className="relative rounded-xl bg-white/[0.04] p-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-medium">
-          {leg.origin} <span className="text-slate-500">→</span> {leg.dest}
+          {leg.origin} <span className="text-slate-400">→</span> {leg.dest}
         </p>
         <p className="text-xs text-slate-400">
           {leg.airline} {leg.flightNumber} · {formatClock(leg.schedDep)}

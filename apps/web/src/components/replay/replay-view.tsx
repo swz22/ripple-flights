@@ -100,7 +100,7 @@ export function ReplayView({ info, days }: ReplayViewProps) {
             <Num>{number(day.summary.spread_airports)} other airports</Num>.
           </p>
         )}
-        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500 desk:hidden [@media(max-height:500px)]:hidden max-sm:hidden">
+        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-400 desk:hidden [@media(max-height:500px)]:hidden max-sm:hidden">
           {causeSentence(info)}
         </p>
         {/* Tall desktops: the same split as a bar, which reads faster in a narrow column. */}

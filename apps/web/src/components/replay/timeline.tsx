@@ -90,7 +90,7 @@ export function Timeline({
             { "--progress": `${((time - start) / (end - start)) * 100}%` } as React.CSSProperties
           }
         />
-        <div className="relative mt-1 h-4 text-[10px] text-slate-500" aria-hidden="true">
+        <div className="relative mt-1 h-4 text-[11px] text-slate-400" aria-hidden="true">
           {hours.map((h) => (
             <span
               key={h}

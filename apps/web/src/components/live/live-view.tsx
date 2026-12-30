@@ -132,7 +132,7 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
               </li>
             ))}
           </ul>
-          <p className="text-slate-500">
+          <p className="text-slate-400">
             Aircraft:{" "}
             <a href="https://adsb.fi" className="underline underline-offset-2 hover:text-slate-300">
               adsb.fi
@@ -173,11 +173,11 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
                   key={`${e.code}-${e.kind}`}
                   className="flex flex-col rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm"
                 >
-                  <p
-                    className="flex items-center gap-2 text-xs font-medium"
-                    style={{ color: rgb(STATUS_RGB[e.kind]) }}
-                  >
-                    <span aria-hidden="true">{STATUS_ICON[e.kind]}</span>
+                  {/* The status colour goes on the icon; the words stay in readable text. */}
+                  <p className="flex items-center gap-2 text-xs font-medium text-slate-200">
+                    <span aria-hidden="true" style={{ color: rgb(STATUS_RGB[e.kind]) }}>
+                      {STATUS_ICON[e.kind]}
+                    </span>
                     {EVENT_LABELS[e.kind]}
                   </p>
                   <p className="mt-1 font-medium">
@@ -219,7 +219,7 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
               );
             })}
           </ul>
-          <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-500">
+          <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-400">
             {newest > 0 && `Aircraft as of ${clock(newest)}. `}
             {airports.data && `Airport status as of ${clock(airports.data.fetchedAt)}. `}
             Times are in your time zone. Airport closure notices are left out: most are curfews or

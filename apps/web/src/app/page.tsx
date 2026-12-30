@@ -95,7 +95,7 @@ export default async function Home() {
                   extras={extras}
                 />
               </div>
-              <figcaption className="mt-2 text-right text-xs text-slate-500">
+              <figcaption className="mt-2 text-right text-xs text-slate-400">
                 Each comet is a real delayed flight in {featured.airport}'s delay chains. Click the
                 map to watch the full replay.
               </figcaption>
@@ -217,7 +217,7 @@ function EntryCard({
         href={href}
         className="group flex h-full flex-col rounded-2xl border border-current/10 p-5 transition hover:border-current/25 hover:bg-current/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
       >
-        <div className="flex h-24 items-center justify-center overflow-hidden text-sky-600 dark:text-sky-300">
+        <div className="flex h-24 items-center justify-center overflow-hidden text-sky-700 dark:text-sky-300">
           <div className="w-full max-w-56">{visual}</div>
         </div>
         <p className="mt-4 font-medium">
@@ -249,7 +249,7 @@ function Finding({
       <p className="mt-3 flex-1 leading-relaxed text-muted">{text}</p>
       <Link
         href={href}
-        className="mt-4 text-sm text-sky-600 underline-offset-4 hover:underline dark:text-sky-300"
+        className="mt-4 text-sm text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
       >
         {link} →
       </Link>

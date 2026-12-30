@@ -51,7 +51,7 @@ export function CauseBar({ day }: { day: ReplayDayInfo }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11px] leading-snug text-slate-500 [@media(max-height:779px)]:hidden">
+      <p className="mt-2 text-[11px] leading-snug text-slate-400 [@media(max-height:779px)]:hidden">
         Share of delay minutes, as airlines reported them.
       </p>
     </figure>
