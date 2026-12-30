@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type React from "react";
+import { ChainDiagram } from "@/components/about/chain-diagram";
+import { ContentsNav } from "@/components/about/contents-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { GITHUB_URL, SiteHeader } from "@/components/site-header";
 import { REPLAY_DAYS } from "@/lib/replay/days";
@@ -65,7 +67,7 @@ const CONTENTS = [
   { id: "chains", label: "Following a plane" },
   { id: "checking", label: "Checking the model" },
   { id: "findings", label: "What the data shows" },
-  { id: "built", label: "How it's built" },
+  { id: "built", label: "Pipeline and stack" },
   { id: "trade-offs", label: "Trade-offs" },
   { id: "limits", label: "Limits" },
 ];
@@ -79,27 +81,9 @@ export default function AboutPage() {
       <main
         id="main"
         tabIndex={-1}
-        className={`mx-auto w-full pt-8 pb-24 lg:grid lg:grid-cols-[12rem_minmax(0,46rem)] lg:justify-center lg:gap-16 ${PAGE_WIDTH.wide}`}
+        className={`mx-auto w-full pt-8 pb-24 lg:grid lg:pb-48 lg:grid-cols-[12rem_minmax(0,46rem)] lg:justify-center lg:gap-16 ${PAGE_WIDTH.wide}`}
       >
-        <nav aria-label="On this page" className="hidden lg:block">
-          <div className="sticky top-8 pt-1">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">
-              On this page
-            </p>
-            <ul className="mt-4 space-y-2.5 border-l border-current/10 text-sm">
-              {CONTENTS.map((item) => (
-                <li key={item.id}>
-                  <a
-                    href={`#${item.id}`}
-                    className="-ml-px block border-l border-transparent pl-4 text-muted transition-colors hover:border-current hover:text-foreground"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </nav>
+        <ContentsNav items={CONTENTS} variant="side" />
         <article className="mx-auto max-w-2xl lg:max-w-none">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-700 dark:text-sky-300/80">
             How it's built
@@ -112,6 +96,36 @@ export default function AboutPage() {
             cities and make those flights late too. Ripple follows every US airliner through its day
             to show where delays start and how far they travel.
           </p>
+          <p className="mt-4 text-sm text-muted">
+            By John Kim · Updated December 2026 ·{" "}
+            <a href={GITHUB_URL} className="underline underline-offset-4 hover:text-foreground">
+              Source on GitHub
+            </a>
+          </p>
+
+          {/* The headline results first, for readers who won't scroll to "What the data shows". */}
+          <div className="mt-8 rounded-xl border border-current/10 p-5">
+            <p className="text-sm font-medium">In short</p>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+              <li>
+                Late planes cause <Strong>40.5%</Strong> of delay minutes, more than any other
+                cause.
+              </li>
+              <li>
+                Ripple traces that delay flight by flight, and agrees with the airlines' own reports{" "}
+                <Strong>83%</Strong> of the time.
+              </li>
+              <li>
+                Some networks pass delay on far more than others:{" "}
+                <Strong>28% of Southwest flights</Strong> carried delay in, against 9% for Delta.
+              </li>
+            </ul>
+            <a href="#findings" className="mt-3 inline-block text-sm underline underline-offset-4">
+              More findings
+            </a>
+          </div>
+
+          <ContentsNav items={CONTENTS} variant="inline" />
 
           <Section id="data" title="The data">
             <p>
@@ -153,8 +167,9 @@ export default function AboutPage() {
               Here is a real one from the{" "}
               <Link href={`/replay/${replay.date}`} className="underline underline-offset-4">
                 June 7 replay
-              </Link>
-              :
+              </Link>{" "}
+              (times are Central; airlines often use one flight number for both legs of a round
+              trip, as with AA 415 here):
             </p>
             <ol className="space-y-2">
               {EXAMPLE_CHAIN.map((leg) => (
@@ -169,6 +184,13 @@ export default function AboutPage() {
                 </li>
               ))}
             </ol>
+            <ChainDiagram
+              legs={[
+                { route: "DFW → PHL", carried: 0, added: 52, absorbed: 0 },
+                { route: "PHL → DFW", carried: 40, added: 12, absorbed: 10 },
+                { route: "DFW → MCO", carried: 91, added: 13, absorbed: 5 },
+              ]}
+            />
             <p>
               That one plane passed on <Strong>131 minutes</Strong> of delay in a single afternoon.
               Across all ten months, <Strong>16% of flights</Strong> left late partly because their
@@ -227,10 +249,10 @@ export default function AboutPage() {
               just as often and bring the totals closer to the airlines', but only by assuming every
               plane needs that long on the ground. Most of these flights are narrow-body and
               regional jets that turn around faster, so Ripple uses the shortest value that reaches
-              the best agreement. Across all ten months it agrees with the airlines{" "}
-              <Strong>83% of the time</Strong>. Its totals come to about 81% of theirs, on purpose:
-              it only counts delay up to how late the next flight actually left, while airlines
-              measure against arrival time.
+              the best agreement. Across all ten months (July included, so this isn't a fully
+              held-out test) it agrees with the airlines <Strong>83% of the time</Strong>. Its
+              totals come to about 81% of theirs, on purpose: it only counts delay up to how late
+              the next flight actually left, while airlines measure against arrival time.
             </p>
           </Section>
 
@@ -255,7 +277,7 @@ export default function AboutPage() {
             </ul>
           </Section>
 
-          <Section id="built" title="How it's built">
+          <Section id="built" title="Pipeline and stack">
             <ol className="grid gap-3 sm:grid-cols-2">
               {PIPELINE.map((step, i) => (
                 <li key={step.title} className="rounded-xl border border-current/10 p-4">
@@ -291,7 +313,7 @@ export default function AboutPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 <Strong>Static files instead of a server.</Strong> Past days never change, so each
-                replay is computed once and served as a file. Hosting is free and nothing can go
+                replay is computed once and served as a file. Hosting is free and replays can't go
                 down. Each day is 1.7 MB, about 450 KB once compressed, stored as parallel columns
                 rather than one object per flight.
               </li>
@@ -359,7 +381,9 @@ function Section({
   return (
     <section id={id} className="mt-14 scroll-mt-8">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      <div className="mt-4 space-y-4 leading-relaxed [&>p]:max-w-[68ch]">{children}</div>
+      <div className="mt-4 space-y-4 leading-relaxed [&>p]:max-w-[68ch] [&>ul]:max-w-[68ch]">
+        {children}
+      </div>
     </section>
   );
 }
