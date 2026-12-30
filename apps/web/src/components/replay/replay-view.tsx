@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePrefersReducedMotion } from "@/components/map/us-base";
@@ -51,19 +52,24 @@ export function ReplayView({ info, days }: ReplayViewProps) {
   // "Dallas/Fort Worth, June 7, 2026" -> the date, shown on its own line on desktop.
   const dateText = title.startsWith(`${place}, `) ? title.slice(place.length + 2) : null;
   const [day, setDay] = useState<ReplayDay | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Bumped by "Try again" to re-run the load.
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the load on retry
   useEffect(() => {
     const controller = new AbortController();
+    setFailed(false);
     loadReplayDay(date, controller.signal)
       .then(setDay)
       .catch((err: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Could not load replay data");
-        }
+        if (controller.signal.aborted) return;
+        // The details are for developers; visitors get a plain message and a way forward.
+        console.error(err);
+        setFailed(true);
       });
     return () => controller.abort();
-  }, [date]);
+  }, [date, attempt]);
 
   const model = useMemo(() => (day ? buildModel(day) : null), [day]);
 
@@ -111,15 +117,41 @@ export function ReplayView({ info, days }: ReplayViewProps) {
 
       {model && day && <Player model={model} day={day} />}
 
-      {!day && !error && (
+      {!day && !failed && (
         <p className="absolute inset-0 grid place-items-center text-sm text-slate-400">
           Loading 20,000+ flights…
         </p>
       )}
-      {error && (
-        <p role="alert" className="absolute inset-0 grid place-items-center text-sm text-rose-300">
-          {error}
-        </p>
+      {failed && (
+        <div className="absolute inset-0 grid place-items-center px-6">
+          <div role="alert" className="max-w-sm text-center">
+            <p className="font-medium">This day's flights didn't load.</p>
+            <p className="mt-1 text-sm text-slate-400">
+              It's usually a brief network problem. Try again, or watch another day.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAttempt((a) => a + 1)}
+              className="mt-5 rounded-full bg-sky-300 px-5 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-sky-200"
+            >
+              Try again
+            </button>
+            <ul className="mt-6 space-y-1 text-sm">
+              {days
+                .filter((d) => d.date !== date)
+                .map((d) => (
+                  <li key={d.date}>
+                    <Link
+                      href={`/replay/${d.date}`}
+                      className="text-slate-300 underline-offset-4 hover:text-slate-100 hover:underline"
+                    >
+                      {d.title}
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </div>
       )}
     </main>
   );
