@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
 import { mergeAreas } from "@/lib/live/merge";
-import { type NormalTable, normalAt, normalSentence } from "@/lib/live/normal";
+import { endsAtLabel, type NormalTable, normalAt, normalSentence } from "@/lib/live/normal";
 import { PAGE_WIDTH } from "@/lib/ui/widths";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
 import { lastUpdate, useAircraftStream } from "./use-aircraft-stream";
@@ -222,17 +222,18 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
                     {[
                       readableReason(e.reason) && `Because of ${readableReason(e.reason)}`,
                       avg && `average ${avg}${max ? `, up to ${max}` : ""}`,
-                      e.endsAt && `until ${clock(e.endsAt)}`,
+                      e.endsAt && `until ${endsAtLabel(e.endsAt, normals[e.code]?.tz, new Date())}`,
                     ]
                       .filter(Boolean)
                       .join(" · ")
                       .replace(/^./, (c) => c.toUpperCase())}
                   </p>
-                  {normal && (
-                    <p className="mt-2 border-t border-white/10 pt-2 text-xs leading-relaxed text-slate-300">
-                      {normalSentence(e.code, normal)}
-                    </p>
-                  )}
+                  {/* Every card has this line, so they keep the same shape. */}
+                  <p className="mt-2 border-t border-white/10 pt-2 text-xs leading-relaxed text-slate-300">
+                    {normal
+                      ? normalSentence(e.code, normal)
+                      : "No 2026 history for this airport to compare with."}
+                  </p>
                   <button
                     type="button"
                     onClick={() => showOnMap(e.code)}
@@ -247,8 +248,9 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-400">
             {newest > 0 && `Aircraft as of ${clock(newest)}. `}
             {airports.data && `Airport status as of ${clock(airports.data.fetchedAt)}. `}
-            Times are in your time zone. Airport closure notices are left out: most are curfews or
-            limits on private planes, not airline disruptions.
+            "As of" times are in your time zone; end times are each airport's local time. Airport
+            closure notices are left out: most are curfews or limits on private planes, not airline
+            disruptions.
           </p>
         </section>
       </div>

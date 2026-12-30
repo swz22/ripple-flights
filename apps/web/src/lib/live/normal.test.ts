@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { localWeekdayHour, type NormalTable, normalAt, normalSentence } from "./normal";
+import {
+  endsAtLabel,
+  localWeekdayHour,
+  type NormalTable,
+  normalAt,
+  normalSentence,
+} from "./normal";
 
 // Tuesday December 22, 2026, 18:00 UTC = 11 AM in Phoenix (no daylight saving there).
 const WHEN = new Date("2026-12-22T18:00:00Z");
@@ -38,7 +44,24 @@ describe("normalSentence", () => {
     const n = normalAt(TABLE, "PHX", WHEN);
     if (!n) throw new Error("expected a value");
     expect(normalSentence("PHX", n)).toBe(
-      "Usually 18% of PHX departures leave late on Tuesdays at 11 AM local time.",
+      "Unusual for this hour: normally only 18% of PHX departures leave late on Tuesdays at 11 AM local time.",
+    );
+    expect(normalSentence("PHX", { ...n, share: 0.4 })).toBe(
+      "Often a slow hour: 40% of PHX departures leave late on Tuesdays at 11 AM local time, even normally.",
+    );
+  });
+});
+
+describe("endsAtLabel", () => {
+  const now = new Date("2026-12-22T18:00:00Z"); // 11 AM in Phoenix
+
+  it("uses the airport's own clock", () => {
+    expect(endsAtLabel("2026-12-22T23:30:00Z", "America/Phoenix", now)).toBe("4:30 PM MST");
+  });
+
+  it("says tomorrow when the end is past midnight there", () => {
+    expect(endsAtLabel("2026-12-23T08:59:00Z", "America/Phoenix", now)).toBe(
+      "1:59 AM MST tomorrow",
     );
   });
 });

@@ -116,6 +116,17 @@ export function readableReason(reason: string | null): string | null {
   if (!reason) return null;
   const text = reason.trim().toLowerCase();
   if (!text || text === "other" || text === "none") return null;
+  // Traffic management programs, e.g. "TM Initiatives:MIT:VOL": name the cause, and say
+  // in plain words that "MIT" (miles in trail) and "ESP" (en route spacing) mean spacing.
+  if (/^tm\b|initiatives/.test(text)) {
+    const tokens = text.split(/[\s:/_-]+/);
+    const cause = tokens
+      .map((t) => REASON_PREFIXES[t])
+      .find((r) => r && r !== "traffic management");
+    const spacing = tokens.some((t) => t === "mit" || t === "esp" || t === "mint");
+    const base = cause ?? "traffic management";
+    return spacing ? `${base}, with extra spacing between flights` : base;
+  }
   const [prefix, detail] = text.split(":", 2).map((part) => part.trim());
   if (detail === undefined) return REASON_PREFIXES[prefix] ?? text;
   if (prefix === "wx" || prefix === "weather") return detail.replace(/[_-]+/g, " ") || "weather";
