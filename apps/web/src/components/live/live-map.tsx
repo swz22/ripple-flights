@@ -89,6 +89,8 @@ interface AirportMark {
 export interface FocusRequest {
   lat: number;
   lon: number;
+  /** The airport to highlight briefly once there. */
+  code?: string;
   /** Changes on every request, so asking for the same airport twice still moves the map. */
   nonce: number;
 }
@@ -141,13 +143,21 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     if (fitZoom !== 0) fitted.current = true;
   }, [fitZoom, view.zoom]);
 
-  // Zoom to an airport when asked (from the map or the list).
+  // Zoom to an airport when asked (from the map or the list), and ring it for a few
+  // seconds so it's clear which one. Narrow maps zoom one step less, or the planes crowd it.
+  const [highlight, setHighlight] = useState<{ code: string; until: number } | null>(null);
+  const narrow = size.width > 0 && size.width < 600;
   useEffect(() => {
     if (!focus) return;
     const p = project(focus.lon, focus.lat);
     if (p)
-      setView({ target: [p[0], p[1], 0], zoom: fitZoom + 3, ...(reducedMotion ? {} : smooth()) });
-  }, [focus, fitZoom, reducedMotion]);
+      setView({
+        target: [p[0], p[1], 0],
+        zoom: fitZoom + (narrow ? 2 : 3),
+        ...(reducedMotion ? {} : smooth()),
+      });
+    if (focus.code) setHighlight({ code: focus.code, until: Date.now() + 3500 });
+  }, [focus, fitZoom, reducedMotion, narrow]);
 
   // A plain scroll wheel scrolls the page; zooming needs Ctrl or ⌘ (trackpad pinches send
   // Ctrl+wheel, so they still zoom). Otherwise the map, which fills most of the screen,
@@ -253,6 +263,19 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
       MAX_LABELS,
     );
   }, [planes, level, size, scale, view.target]);
+
+  const airportLabels = useMemo(() => {
+    if (!size.width) return airports;
+    const [cx, cy] = view.target;
+    return declutter(
+      airports,
+      (a) => [
+        (a.position[0] - cx) * scale + size.width / 2,
+        (a.position[1] - cy) * scale + size.height / 2,
+      ],
+      { width: 34, height: 16 },
+    );
+  }, [airports, size, scale, view.target]);
 
   const silhouette = level >= SILHOUETTE_FROM;
   const planeSize = silhouette
@@ -362,9 +385,26 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
       sizeUnits: "pixels",
       pickable: true,
     }),
+    new ScatterplotLayer<AirportMark>({
+      id: "status-highlight",
+      data:
+        highlight && now < highlight.until ? airports.filter((a) => a.code === highlight.code) : [],
+      coordinateSystem: CARTESIAN,
+      getPosition: (a) => a.position,
+      getRadius: 14 + 10 * pulse,
+      getLineColor: [255, 255, 255, Math.round(230 * (1 - pulse))],
+      stroked: true,
+      filled: false,
+      lineWidthUnits: "pixels",
+      getLineWidth: 2,
+      radiusUnits: "pixels",
+      updateTriggers: { getRadius: pulse, getLineColor: pulse },
+    }),
     new TextLayer<AirportMark>({
       id: "status-label",
-      data: airports,
+      // One label per patch of screen, most serious first (the order events arrive in),
+      // so nearby airports such as FLL and MIA don't print over each other.
+      data: airportLabels,
       coordinateSystem: CARTESIAN,
       getPosition: (a) => a.position,
       getText: (a) => a.code,
@@ -381,7 +421,12 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
 
   const zoomBy = (delta: number) =>
     setView((v) => ({
-      target: v.target,
+      // From "whole US", zooming in heads for the most disrupted airport (events arrive
+      // most serious first) rather than the middle of the country.
+      target:
+        delta > 0 && v.zoom - fitZoom <= 0.01 && airports[0]
+          ? [airports[0].position[0], airports[0].position[1], 0]
+          : v.target,
       zoom: Math.min(fitZoom + MAX_ZOOM_IN, Math.max(fitZoom, v.zoom + delta)),
       ...(reducedMotion
         ? {}

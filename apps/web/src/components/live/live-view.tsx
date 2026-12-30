@@ -14,7 +14,7 @@ import { useLiveFeed } from "./use-live-feed";
 // The map uses WebGL, which only exists in the browser.
 const LiveMap = dynamic(() => import("./live-map").then((m) => m.LiveMap), { ssr: false });
 
-type Focus = { lat: number; lon: number; nonce: number };
+type Focus = { lat: number; lon: number; code?: string; nonce: number };
 
 /** The map key: what each airport marker means (shape and colour, never colour alone). */
 const KEY: { kind: AirportEvent["kind"]; label: string }[] = [
@@ -71,10 +71,14 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
   const newest = Math.max(0, ...[...aircraft.areas.values()].map((a) => a.fetchedAt));
   const [focus, setFocus] = useState<Focus | null>(null);
   const mapRef = useRef<HTMLElement>(null);
+  // Announced to screen readers when the map moves to an airport.
+  const [announcement, setAnnouncement] = useState("");
   const focusAirport = useCallback(
     (code: string) => {
       const event = airports.data?.events.find((e) => e.code === code);
-      if (event) setFocus({ lat: event.lat, lon: event.lon, nonce: Date.now() });
+      if (!event) return;
+      setFocus({ lat: event.lat, lon: event.lon, code, nonce: Date.now() });
+      setAnnouncement(`Map zoomed to ${code}${event.name ? `, ${event.name}` : ""}.`);
     },
     [airports.data],
   );
@@ -137,6 +141,9 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           className="relative mt-3 h-[min(calc(100svh-10rem),calc((100vw-2rem)*0.66))] min-h-56 overflow-hidden rounded-2xl border border-white/10 bg-[#070c18] sm:h-[min(calc(100svh-10rem),calc((min(100vw,1600px)-3rem)*0.66))]"
         >
           <LiveMap planes={planes} events={events} focus={focus} onAirportClick={focusAirport} />
+          <p className="sr-only" aria-live="polite">
+            {announcement}
+          </p>
           {(aircraft.status !== "live" || stale) && (
             <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-slate-400">
               {aircraft.status === "loading"
