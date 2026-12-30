@@ -231,7 +231,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         // Phones: below the map, when there's room. The key needs less room
         // than the list, so short screens keep the key and drop the list.
         <div className="pointer-events-none absolute inset-x-4 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
-          <Legend sourceAirport={day.source_airport} />
+          <Legend sourceAirport={day.source_airport} compact />
           <div className="[@media(max-height:919px)]:hidden">
             <ImpactList
               sourceAirport={day.source_airport}
@@ -244,7 +244,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
       {!detail && (
         // Tablets held upright: side by side, between the map and the controls.
         <div className="pointer-events-none absolute inset-x-6 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
-          <Legend sourceAirport={day.source_airport} />
+          <Legend sourceAirport={day.source_airport} compact />
           <ImpactList
             sourceAirport={day.source_airport}
             airports={stats.top.slice(0, 3)}
@@ -253,7 +253,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         </div>
       )}
       {!detail && (
-        <div className="pointer-events-none absolute top-8 right-6 hidden space-y-6 lg:landscape:block desk:top-[0.5625rem]">
+        <div className="pointer-events-none absolute top-8 right-6 hidden w-60 space-y-6 lg:landscape:block desk:top-[0.5625rem]">
           <h2 className="hidden text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80 desk:block">
             Map key
           </h2>
