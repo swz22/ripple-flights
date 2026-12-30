@@ -21,7 +21,9 @@ export function DayPicker({ current, days }: DayPickerProps) {
           <path d="M5.2 7.7a.75.75 0 0 1 1.06.02L10 11.6l3.74-3.88a.75.75 0 1 1 1.08 1.04l-4.28 4.44a.75.75 0 0 1-1.08 0L5.18 8.76a.75.75 0 0 1 .02-1.06Z" />
         </svg>
       </summary>
-      <ul className="absolute left-0 z-20 mt-2 w-80 space-y-1 rounded-2xl border border-white/10 bg-slate-950/95 p-2 shadow-2xl backdrop-blur-md">
+      {/* Phones: span the screen with a margin (fixed, but still opening just below the
+          button), since the button sits too far right for a 20rem menu to fit. */}
+      <ul className="absolute left-0 z-20 mt-2 w-80 space-y-1 rounded-2xl border border-white/10 bg-slate-950/95 p-2 shadow-2xl backdrop-blur-md max-sm:fixed max-sm:inset-x-4 max-sm:w-auto">
         {days.map((day) => {
           const active = day.date === current;
           return (
