@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import type { ReplayDayInfo } from "@/lib/replay/types";
 
 interface DayPickerProps {
@@ -8,8 +11,36 @@ interface DayPickerProps {
 
 /** Menu of the other replay days. Uses <details> so it works without JavaScript. */
 export function DayPicker({ current, days }: DayPickerProps) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = (refocus: boolean) => {
+    const el = menu.current;
+    if (!el?.open) return;
+    el.open = false;
+    if (refocus) el.querySelector("summary")?.focus();
+  };
+
+  // Close on Esc (before it reaches the chain panel underneath) and on clicks outside.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close only reads the ref
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && menu.current?.open) {
+        e.stopPropagation();
+        close(true);
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (menu.current && !menu.current.contains(e.target as Node)) close(false);
+    };
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, []);
+
   return (
-    <details className="group pointer-events-auto relative inline-block">
+    <details ref={menu} className="group pointer-events-auto relative inline-block">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300 transition hover:border-white/25 hover:text-slate-100 [&::-webkit-details-marker]:hidden">
         {days.length} replay days
         <svg
@@ -30,6 +61,7 @@ export function DayPicker({ current, days }: DayPickerProps) {
             <li key={day.date}>
               <Link
                 href={`/replay/${day.date}`}
+                onClick={() => close(false)}
                 aria-current={active ? "page" : undefined}
                 className={`block rounded-xl px-3 py-2 transition ${
                   active ? "bg-white/10" : "hover:bg-white/5"
