@@ -141,7 +141,11 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
             <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-slate-400">
               {aircraft.status === "loading"
                 ? "Gathering live aircraft, busiest areas first…"
-                : "Live aircraft are paused. Airport status still updates."}
+                : aircraft.status === "paused"
+                  ? "The free aircraft feed asked us to slow down, so live aircraft are paused for a few minutes. Airport status still updates."
+                  : aircraft.status === "unavailable"
+                    ? "Live aircraft are unavailable right now. Trying again in a few minutes."
+                    : `No new aircraft data since ${updatedLabel ?? "a few minutes ago"}. Trying again in a few minutes.`}
             </p>
           )}
         </section>
@@ -178,7 +182,13 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           </h2>
           {airports.error && !airports.data && (
             <p className="mt-3 text-sm text-slate-400">
-              FAA airport status is unavailable right now.
+              FAA airport status is unavailable right now. Trying again in a few minutes.
+            </p>
+          )}
+          {/* A failed refresh keeps the last status, but says how old it is. */}
+          {airports.error && airports.data && (
+            <p className="mt-3 text-sm text-amber-200">
+              Couldn't refresh FAA status. Showing status from {clock(airports.data.fetchedAt)}.
             </p>
           )}
           {airports.data && events.length === 0 && (
