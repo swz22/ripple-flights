@@ -175,6 +175,23 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
     [model, selectedFlight],
   );
   const closePanel = useCallback(() => setSelectedFlight(null), []);
+
+  // Space plays and pauses from anywhere on the page, except where Space already means
+  // something (buttons, links, text fields, the day menu).
+  const { toggle } = playback;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== " " || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const isSlider = t instanceof HTMLInputElement && t.type === "range";
+      if (!isSlider && t?.closest("button, a, input, textarea, select, summary, [contenteditable]"))
+        return;
+      e.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggle]);
   // "Hit hardest" rows open the biggest chain through that airport: a way into the
   // chains that doesn't need a mouse.
   const openThrough = useCallback(

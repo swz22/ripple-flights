@@ -93,7 +93,16 @@ export function Timeline({
           step={1}
           value={time}
           onChange={(e) => onSeek(Number(e.target.value))}
+          // Arrow keys move 15 minutes (an hour with Shift) instead of the browser's one
+          // minute of a 1,440-minute day.
+          onKeyDown={(e) => {
+            const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            onSeek(time + dir * (e.shiftKey ? 60 : 15));
+          }}
           aria-label="Time of day"
+          aria-keyshortcuts="Space ArrowLeft ArrowRight"
           aria-valuetext={formatClock(time)}
           className="timeline-range mt-1 w-full"
           style={
