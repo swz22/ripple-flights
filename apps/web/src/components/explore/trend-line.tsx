@@ -9,10 +9,12 @@ import { useChartTheme } from "@/components/charts/use-chart-theme";
 interface TrendLineProps {
   title: string;
   points: { label: string; value: number }[];
+  /** The takeaway, read out to screen readers with the chart's name. */
+  finding?: string;
 }
 
 /** One measure over time, on its own axis. */
-export function TrendLine({ title, points }: TrendLineProps) {
+export function TrendLine({ title, points, finding }: TrendLineProps) {
   const theme = useChartTheme();
   const last = points[points.length - 1];
   const option = useMemo(
@@ -70,7 +72,11 @@ export function TrendLine({ title, points }: TrendLineProps) {
   );
   return (
     <>
-      <EChart option={option} height={200} label={`Line chart: ${title} by month`} />
+      <EChart
+        option={option}
+        height={200}
+        label={`Line chart: ${title} by month.${finding ? ` ${finding}` : ""}`}
+      />
       <TableView
         caption={`${title} by month`}
         columns={["Month", title]}
