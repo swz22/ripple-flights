@@ -56,6 +56,23 @@ const AIRLINER = icon(
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 2c2.2 0 3.5 3.2 3.5 7v14l22 12v5l-22-6v12l7 5v4L32 52l-10.5 3v-4l7-5V34l-22 6v-5l22-12V9c0-3.8 1.3-7 3.5-7z" fill="#fff"/></svg>',
 );
 
+// Status markers, matching the key's ■ ▲ ● (STATUS_ICON).
+const SQUARE = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect x="10" y="10" width="44" height="44" rx="4" fill="#fff"/></svg>',
+);
+const TRIANGLE = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 6 L60 56 L4 56 Z" fill="#fff"/></svg>',
+);
+const CIRCLE = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#fff"/></svg>',
+);
+const STATUS_SHAPE: Record<AirportEvent["kind"], ReturnType<typeof icon>> = {
+  ground_stop: SQUARE,
+  ground_delay: TRIANGLE,
+  departure_delay: CIRCLE,
+  arrival_delay: CIRCLE,
+};
+
 interface Plane {
   plane: LivePlane;
   position: [number, number];
@@ -322,18 +339,27 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
       fontSettings: { sdf: true },
       updateTriggers: { getPosition: now, getPixelOffset: planeSize },
     }),
-    new ScatterplotLayer<AirportMark>({
+    // Each status has its own shape (as in the key below the map), so ground stops and
+    // delay programs never differ by colour alone. A larger dark copy underneath outlines it.
+    new IconLayer<AirportMark>({
+      id: "status-outline",
+      data: airports,
+      coordinateSystem: CARTESIAN,
+      getPosition: (a) => a.position,
+      getIcon: (a) => STATUS_SHAPE[a.kind],
+      getSize: 17,
+      getColor: [6, 10, 20, 255],
+      sizeUnits: "pixels",
+    }),
+    new IconLayer<AirportMark>({
       id: "status-dot",
       data: airports,
       coordinateSystem: CARTESIAN,
       getPosition: (a) => a.position,
-      getRadius: 5,
-      getFillColor: (a) => [...STATUS_RGB[a.kind], 255],
-      getLineColor: [6, 10, 20, 255],
-      stroked: true,
-      lineWidthUnits: "pixels",
-      getLineWidth: 1.5,
-      radiusUnits: "pixels",
+      getIcon: (a) => STATUS_SHAPE[a.kind],
+      getSize: 12,
+      getColor: (a) => [...STATUS_RGB[a.kind], 255],
+      sizeUnits: "pixels",
       pickable: true,
     }),
     new TextLayer<AirportMark>({
