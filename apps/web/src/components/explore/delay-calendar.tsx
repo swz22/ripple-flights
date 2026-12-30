@@ -59,6 +59,9 @@ export function DelayCalendar({ days, replays }: DelayCalendarProps) {
         itemWidth: 10,
         itemHeight: 160,
         text: [`${percent(max)} late`, "0%"],
+        // The label shown on the key while hovering a cell; without it ECharts rounds the
+        // raw share (0.55) to a whole number and shows "1".
+        formatter: (value: unknown) => percent(Number(value)),
         textStyle: { color: theme.textSecondary, fontSize: 11 },
         inRange: { color: theme.sequential },
       },
