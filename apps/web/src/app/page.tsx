@@ -210,15 +210,13 @@ export default async function Home() {
             >
               Replay days
             </h2>
-            {/* Five days with no gap and no stretched card: three across, then two equal
-                halves on wide screens; two across on tablets, with the last one full width. */}
-            <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            {/* Three columns on wide screens; the last row's two cards line up under the
+                first two columns. On tablets, two columns with the last card full width. */}
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {REPLAY_DAYS.map((d, i) => (
                 <li
                   key={d.date}
-                  className={`${i < 3 ? "lg:col-span-2" : "lg:col-span-3"} ${
-                    i === REPLAY_DAYS.length - 1 ? "sm:col-span-2" : ""
-                  }`}
+                  className={i === REPLAY_DAYS.length - 1 ? "sm:col-span-2 lg:col-span-1" : ""}
                 >
                   <Link
                     href={`/replay/${d.date}`}
