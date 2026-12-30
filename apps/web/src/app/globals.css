@@ -129,3 +129,11 @@ body {
 #main:focus {
   outline: none;
 }
+
+/* The live map sits in a rounded box that clips overflow, so draw its focus ring inside.
+   deck.gl sets an inline "outline: none" on its event layer, hence !important. */
+[data-live-map] [tabindex]:focus-visible {
+  /* biome-ignore lint/complexity/noImportantStyles: the only way past deck.gl's inline style */
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: -3px;
+}

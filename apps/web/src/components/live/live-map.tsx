@@ -156,6 +156,38 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     };
   }, [ref]);
 
+  // deck.gl's event layer takes keyboard focus (arrow keys pan, + and - zoom). Name it for
+  // screen readers, and show the keys while it has focus. It's added after mounting.
+  const [mapFocused, setMapFocused] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const label = () => {
+      for (const node of el.querySelectorAll("[tabindex]")) {
+        if (node.getAttribute("role") === "application") continue;
+        node.setAttribute("role", "application");
+        node.setAttribute("aria-roledescription", "map");
+        node.setAttribute(
+          "aria-label",
+          "Live map of airliners and airport delays. Arrow keys move the map, plus and minus zoom.",
+        );
+      }
+    };
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(el, { subtree: true, childList: true });
+    const onFocusIn = (e: FocusEvent) =>
+      setMapFocused((e.target as Element).getAttribute("role") === "application");
+    const onFocusOut = () => setMapFocused(false);
+    el.addEventListener("focusin", onFocusIn);
+    el.addEventListener("focusout", onFocusOut);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("focusin", onFocusIn);
+      el.removeEventListener("focusout", onFocusOut);
+    };
+  }, [ref]);
+
   const level = view.zoom - fitZoom;
   const scale = 2 ** view.zoom;
 
@@ -336,7 +368,7 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     "grid size-8 place-items-center rounded-lg border border-white/10 bg-slate-950/80 text-slate-200 backdrop-blur transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-40";
 
   return (
-    <div ref={ref} className="absolute inset-0">
+    <div ref={ref} data-live-map className="absolute inset-0">
       <DeckGL
         key={generation}
         views={VIEW}
@@ -411,13 +443,15 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
           </button>
         )}
       </div>
-      {(wheelHint || level <= 0.01) && (
+      {(wheelHint || mapFocused || level <= 0.01) && (
         <p
           aria-hidden={!wheelHint}
           className="pointer-events-none absolute top-3 left-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs text-slate-200 ring-1 ring-white/10 sm:text-sm"
         >
           {wheelHint ? (
             `Hold ${modKey} and scroll to zoom`
+          ) : mapFocused ? (
+            "Arrow keys move · + and − zoom"
           ) : (
             <>
               <span className="pointer-coarse:hidden">
