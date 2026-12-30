@@ -2,13 +2,13 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AirportEvent, EVENT_LABELS, readableReason } from "@/lib/live/faa";
 import { mergeAreas } from "@/lib/live/merge";
 import { type NormalTable, normalAt, normalSentence } from "@/lib/live/normal";
 import { PAGE_WIDTH } from "@/lib/ui/widths";
 import { rgb, STATUS_ICON, STATUS_RGB } from "./status";
-import { useAircraftStream } from "./use-aircraft-stream";
+import { lastUpdate, useAircraftStream } from "./use-aircraft-stream";
 import { useLiveFeed } from "./use-live-feed";
 
 // The map uses WebGL, which only exists in the browser.
@@ -48,6 +48,24 @@ interface LiveViewProps {
 
 export function LiveView({ airportPages, normals }: LiveViewProps) {
   const aircraft = useAircraftStream(90_000);
+  // "Live" only while the newest aircraft data is recent; the feed refreshes every 90 s,
+  // so 4 minutes without anything new means it has paused.
+  // Starts at 0 (the time can't be read while the page is pre-built) and is set on mount.
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  const updatedAt = lastUpdate(aircraft.areas);
+  const fresh = updatedAt !== null && nowMs - updatedAt < 4 * 60_000;
+  const stale = !fresh && aircraft.status !== "loading";
+  // Remembered separately: once stale areas are dropped, `updatedAt` is gone too.
+  const [lastSeen, setLastSeen] = useState<number | null>(null);
+  useEffect(() => {
+    if (updatedAt !== null) setLastSeen(updatedAt);
+  }, [updatedAt]);
+  const updatedLabel = lastSeen ? clock(lastSeen) : null;
   const airports = useLiveFeed<AirportsResponse>("/api/live/airports", 60_000);
   const planes = useMemo(() => mergeAreas(aircraft.areas.values()), [aircraft.areas]);
   const newest = Math.max(0, ...[...aircraft.areas.values()].map((a) => a.fetchedAt));
@@ -79,17 +97,24 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           <h1 className="flex items-center gap-3 text-xl font-semibold tracking-tight sm:text-2xl">
             <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.2em] text-sky-300/80">
               <span className="relative flex size-2" aria-hidden="true">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                {!stale && (
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
+                )}
+                <span
+                  className={`relative inline-flex size-2 rounded-full ${stale ? "bg-amber-400" : "bg-emerald-400"}`}
+                />
               </span>
-              Live
+              {stale ? "Paused" : "Live"}
             </span>
             US airspace right now
           </h1>
           <p className="text-sm text-slate-400" aria-live="polite">
             {planes.length
               ? `${planes.length.toLocaleString("en-US")} airliners in the air`
-              : "Airliners loading"}
+              : stale
+                ? "No recent aircraft data"
+                : "Airliners loading"}
+            {stale && updatedLabel && ` (last update ${updatedLabel})`}
             {" · "}
             {airports.data ? (
               affected ? (
@@ -112,7 +137,7 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           className="relative mt-3 h-[min(calc(100svh-10rem),calc((100vw-2rem)*0.66))] min-h-56 overflow-hidden rounded-2xl border border-white/10 bg-[#070c18] sm:h-[min(calc(100svh-10rem),calc((min(100vw,1600px)-3rem)*0.66))]"
         >
           <LiveMap planes={planes} events={events} focus={focus} onAirportClick={focusAirport} />
-          {aircraft.status !== "live" && (
+          {(aircraft.status !== "live" || stale) && (
             <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-slate-400">
               {aircraft.status === "loading"
                 ? "Gathering live aircraft, busiest areas first…"
