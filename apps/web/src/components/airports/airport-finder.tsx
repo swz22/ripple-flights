@@ -21,6 +21,12 @@ type SortKey = (typeof SORTS)[number]["key"];
 
 const pct = (share: number) => `${(share * 100).toFixed(0)}%`;
 
+const ORDER_TEXT: Record<SortKey, string> = {
+  late: "most often late first",
+  name: "A to Z by code",
+  busy: "busiest first",
+};
+
 /** Matches the code, city or full airport name, ignoring case and accents. */
 export function matchesAirport(airport: FinderAirport, query: string): boolean {
   const fold = (s: string) =>
@@ -34,7 +40,14 @@ export function matchesAirport(airport: FinderAirport, query: string): boolean {
 }
 
 /** Search and sort the 50 airports; the bars keep one scale whatever the order. */
-export function AirportFinder({ airports }: { airports: FinderAirport[] }) {
+export function AirportFinder({
+  airports,
+  nationalLateShare,
+}: {
+  airports: FinderAirport[];
+  /** Share of all US departures that left late, marked on every bar. */
+  nationalLateShare: number;
+}) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("late");
   const max = Math.max(...airports.map((a) => a.lateShare));
@@ -97,7 +110,7 @@ export function AirportFinder({ airports }: { airports: FinderAirport[] }) {
       <p aria-live="polite" className="mt-4 text-sm text-muted">
         {query.trim()
           ? `${rows.length} of ${airports.length} airports match "${query.trim()}".`
-          : `${airports.length} airports.`}
+          : `${airports.length} airports, ${ORDER_TEXT[sort]}.`}
       </p>
 
       <div className="mt-4">
@@ -106,11 +119,18 @@ export function AirportFinder({ airports }: { airports: FinderAirport[] }) {
             label="Airports"
             max={max}
             twoColumns={rows.length > 6}
+            ordered
+            reference={{
+              value: nationalLateShare,
+              label: `US average: ${pct(nationalLateShare)} of departures left late`,
+            }}
             rows={rows.map((a) => ({
               code: a.code,
               value: a.lateShare,
               figure: `${pct(a.lateShare)} late`,
-              detail: `${a.departures.toLocaleString("en-US")} departures`,
+              // Volume only when sorting by it, so it doesn't read as the ranking.
+              detail:
+                sort === "busy" ? `${a.departures.toLocaleString("en-US")} departures` : undefined,
               href: `/airports/${a.code}`,
             }))}
           />

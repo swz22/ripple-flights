@@ -30,6 +30,7 @@ export default function AirportsPage() {
         </p>
         <div className="mt-10">
           <AirportFinder
+            nationalLateShare={AIRPORTS.national.late_share}
             airports={sorted.map((a) => ({
               code: a.code,
               city: airportCity(a.code),
