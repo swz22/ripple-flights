@@ -300,6 +300,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           next={
             nextAirport && { code: nextAirport.code, onNext: () => openThrough(nextAirport.index) }
           }
+          returnFocusTo={via === null ? undefined : day.airports.code[via]}
         />
       )}
 

@@ -22,6 +22,8 @@ interface ChainPanelProps {
   onClose: () => void;
   /** When opened from "Hit hardest": step to the next airport's biggest chain. */
   next?: { code: string; onNext: () => void };
+  /** The "Hit hardest" airport that opened the panel; focus returns to its row on close. */
+  returnFocusTo?: string;
 }
 
 export function ChainPanel({
@@ -30,6 +32,7 @@ export function ChainPanel({
   timeZoneLabel,
   onClose,
   next,
+  returnFocusTo,
 }: ChainPanelProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -48,11 +51,16 @@ export function ChainPanel({
       ? document.activeElement
       : null,
   );
+  // The latest opening airport, read when the panel closes ("Next" can change it).
+  const returnTo = useRef(returnFocusTo);
+  returnTo.current = returnFocusTo;
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
     return () => {
-      const code = opener?.dataset.openChain;
-      requestAnimationFrame(() => {
+      const code = returnTo.current ?? opener?.dataset.openChain;
+      // A task, not an animation frame: the rows are already back, and a still page may not
+      // draw another frame for a while.
+      setTimeout(() => {
         // The phone, tablet and desktop lists all exist; only one is visible.
         const row = code
           ? [...document.querySelectorAll<HTMLElement>(`[data-open-chain="${code}"]`)].find(
@@ -60,7 +68,7 @@ export function ChainPanel({
             )
           : undefined;
         (row ?? (opener?.isConnected ? opener : null))?.focus({ preventScroll: true });
-      });
+      }, 0);
     };
   }, [opener]);
 
