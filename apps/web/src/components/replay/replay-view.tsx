@@ -195,10 +195,19 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
   }, [toggle]);
   // "Hit hardest" rows open the biggest chain through that airport: a way into the
   // chains that doesn't need a mouse.
+  // Which "Hit hardest" row opened the panel, so it can offer the next airport.
+  const [via, setVia] = useState<number | null>(null);
   const openThrough = useCallback(
-    (airport: number) => setSelectedFlight(biggestChainThrough(model, airport, time)),
+    (airport: number) => {
+      setVia(airport);
+      setSelectedFlight(biggestChainThrough(model, airport, time));
+    },
     [model, time],
   );
+  const selectFromMap = useCallback((flight: number | null) => {
+    setVia(null);
+    setSelectedFlight(flight);
+  }, []);
 
   const stats = useMemo(() => {
     let airborne = 0;
@@ -206,13 +215,17 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
     return { airborne, ...rippleTotals(model, time), top: topAirportsHit(model, time) };
   }, [model, time]);
 
+  // Opened from "Hit hardest": the next airport down the list, if any.
+  const viaPos = via === null ? -1 : stats.top.findIndex((a) => a.index === via);
+  const nextAirport = viaPos >= 0 ? stats.top[viaPos + 1] : undefined;
+
   return (
     <>
       <ReplayMap
         model={model}
         time={time}
         selected={detail ? detail.legs.map((l) => l.index) : null}
-        onSelect={setSelectedFlight}
+        onSelect={selectFromMap}
       />
       {!detail && (
         // Phones: below the map, when there's room. The key needs less room
@@ -284,6 +297,9 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           replayAirport={day.source_airport}
           timeZoneLabel={timeZoneLabel(day)}
           onClose={closePanel}
+          next={
+            nextAirport && { code: nextAirport.code, onNext: () => openThrough(nextAirport.index) }
+          }
         />
       )}
 

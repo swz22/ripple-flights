@@ -20,9 +20,17 @@ interface ChainPanelProps {
   replayAirport: string;
   timeZoneLabel: string;
   onClose: () => void;
+  /** When opened from "Hit hardest": step to the next airport's biggest chain. */
+  next?: { code: string; onNext: () => void };
 }
 
-export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: ChainPanelProps) {
+export function ChainPanel({
+  detail,
+  replayAirport,
+  timeZoneLabel,
+  onClose,
+  next,
+}: ChainPanelProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -56,7 +64,18 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
     };
   }, [opener]);
 
+  // A soft fade at the bottom while there is more to scroll to.
+  const [more, setMore] = useState(false);
+  const checkMore = () => {
+    const el = panel.current;
+    if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measured when the chain changes
+  useEffect(checkMore, [detail]);
+
   const isChain = detail.legs.length > 1;
+  const first = detail.legs[0];
+  const last = detail.legs[detail.legs.length - 1];
   // Any plane can be clicked, so some chains began elsewhere; say so instead of letting
   // them pass as part of this airport's story.
   const elsewhere = isChain && detail.sourceAirport !== replayAirport;
@@ -67,6 +86,7 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
       tabIndex={-1}
       data-chain-panel
       aria-label="Delay chain"
+      onScroll={checkMore}
       // Phones: just above the timeline (its 115px plus a gap), so play and the slider
       // stay usable while reading; short enough to leave some map showing.
       className="absolute inset-x-3 bottom-32 z-10 max-h-[40dvh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl outline-none backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:max-h-[60vh] sm:w-96"
@@ -80,11 +100,23 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
                 ? "Delay chain"
                 : "Flight"}
           </p>
+          {/* Lead with the story; the tail number is a detail. */}
           <h2 className="mt-1 text-lg font-semibold tracking-tight">
-            {detail.tail ? `Aircraft ${detail.tail}` : "Unknown aircraft"}
+            {isChain
+              ? `Carried from ${detail.sourceAirport} to ${last.dest}`
+              : `${first.airline} ${first.flightNumber}, ${first.origin} → ${first.dest}`}
           </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            {detail.tail ? `Aircraft ${detail.tail}` : "Unknown aircraft"}
+          </p>
+          {!isChain && (
+            <p className="mt-2 text-sm text-slate-400">
+              This plane wasn't carrying {replayAirport}'s delay. The orange and red trails show the
+              planes that were.
+            </p>
+          )}
           {isChain && (
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-slate-400">
               Delay began at {detail.sourceAirport}
               {elsewhere && (
                 <>
@@ -127,9 +159,29 @@ export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: Ch
 
       {isChain && detail.after && detail.after.carried === 0 && (
         <p className="mt-3 border-t border-white/10 pt-3 text-xs text-slate-400">
-          Next flight, {detail.after.origin} → {detail.after.dest}, left{" "}
-          {lateLabel(detail.after.depDelay)}: the delay was absorbed on the ground.
+          The chain ends here. The plane's next flight, {detail.after.origin} → {detail.after.dest},{" "}
+          {detail.after.depDelay > 0
+            ? `left ${lateLabel(detail.after.depDelay)} for new reasons: none of this delay carried on.`
+            : "left on time: spare time on the ground soaked up the delay."}
         </p>
+      )}
+
+      {next && (
+        <button
+          type="button"
+          onClick={next.onNext}
+          className="mt-4 flex w-full items-center justify-between rounded-xl bg-white/[0.06] px-3 py-2.5 text-left text-sm text-slate-200 transition hover:bg-white/10"
+        >
+          <span>Next: the biggest chain through {next.code}</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
+
+      {more && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none sticky -bottom-5 -mx-5 -mb-5 h-10 bg-gradient-to-t from-slate-950 to-transparent"
+        />
       )}
     </aside>
   );
