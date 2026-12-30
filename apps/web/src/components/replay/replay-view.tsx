@@ -68,7 +68,11 @@ export function ReplayView({ info, days }: ReplayViewProps) {
   const model = useMemo(() => (day ? buildModel(day) : null), [day]);
 
   return (
-    <main className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100"
+    >
       {/* Lined up with the site menu above. Desktop: the left column, beside the map. */}
       <header className="pointer-events-none absolute inset-x-0 top-0 px-4 pt-1 sm:px-6 desk:right-auto desk:w-[17.5rem] desk:pr-0">
         <div className="flex items-center gap-3">

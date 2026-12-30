@@ -49,7 +49,7 @@ export default async function AirportPage({ params }: PageProps<"/airports/[code
   return (
     <>
       <SiteHeader />
-      <main className={`mx-auto w-full pt-6 pb-24 ${PAGE_WIDTH.wide}`}>
+      <main id="main" tabIndex={-1} className={`mx-auto w-full pt-6 pb-24 ${PAGE_WIDTH.wide}`}>
         <nav aria-label="Breadcrumb" className="text-sm text-muted">
           <Link href="/airports" className="hover:text-foreground">
             Airports

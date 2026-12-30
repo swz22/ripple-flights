@@ -18,7 +18,7 @@ export default function AirportsPage() {
   return (
     <>
       <SiteHeader />
-      <main className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.wide}`}>
+      <main id="main" tabIndex={-1} className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.wide}`}>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300/80">
           Airports
         </p>

@@ -72,7 +72,7 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
   const affected = new Set(events.map((e) => e.code)).size;
 
   return (
-    <main className="flex-1 bg-[#060a14] text-slate-100">
+    <main id="main" tabIndex={-1} className="flex-1 bg-[#060a14] text-slate-100">
       <div className={`mx-auto w-full pt-3 pb-20 ${PAGE_WIDTH.full}`}>
         {/* One compact line, so the map gets as much of the screen as possible. */}
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">

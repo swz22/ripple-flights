@@ -77,6 +77,8 @@ export default function AboutPage() {
       <SiteHeader />
       {/* Large screens: a sticky contents list beside a wider text column. */}
       <main
+        id="main"
+        tabIndex={-1}
         className={`mx-auto w-full pt-8 pb-24 lg:grid lg:grid-cols-[12rem_minmax(0,46rem)] lg:justify-center lg:gap-16 ${PAGE_WIDTH.wide}`}
       >
         <nav aria-label="On this page" className="hidden lg:block">

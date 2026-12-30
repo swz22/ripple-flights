@@ -111,3 +111,8 @@ body {
     grid-template-rows: repeat(var(--rows), auto);
   }
 }
+
+/* The skip link's target: focusable so keyboard focus moves there, without a ring. */
+#main:focus {
+  outline: none;
+}
