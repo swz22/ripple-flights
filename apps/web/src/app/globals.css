@@ -2,9 +2,9 @@
 
 /* Replay page layouts for landscape screens of 1024px and wider. "desk" has the height
    for three columns (story, map, key); "desk-short" keeps the story above the map. */
-@custom-variant desk (@media (min-width: 64rem) and (orientation: landscape) and (min-height: 700px));
+@custom-variant desk (@media (min-width: 64rem) and (orientation: landscape) and (min-height: 600px));
 @custom-variant desk-short (@media (min-width: 64rem) and (orientation: landscape) and (
-    max-height: 699px
+    max-height: 599px
   ));
 
 :root {

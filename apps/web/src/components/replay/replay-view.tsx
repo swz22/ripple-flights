@@ -110,7 +110,8 @@ export function ReplayView({ info, days }: ReplayViewProps) {
           {causeSentence(info)}
         </p>
         {/* Tall desktops: the same split as a bar, which reads faster in a narrow column. */}
-        <div className="mt-5 hidden desk:block">
+        {/* Below 760px tall the left column is short on room, so the bar steps aside. */}
+        <div className="mt-5 hidden desk:block [@media(max-height:759px)]:!hidden">
           <CauseBar day={info} />
         </div>
       </header>
