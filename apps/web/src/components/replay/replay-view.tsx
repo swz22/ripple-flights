@@ -158,11 +158,16 @@ export function ReplayView({ info, days }: ReplayViewProps) {
 }
 
 function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
-  // Open just before the delays begin, playing, so the first thing visitors see is the
-  // story moving. With reduced motion, it waits at the same moment for them to press play.
+  // Open at the start of the day, playing, and fast-forward through the quiet hours to
+  // just before the delays spread, so visitors see the whole day but reach the story in
+  // a couple of seconds. With reduced motion, wait at that moment for them to press play.
   const reducedMotion = usePrefersReducedMotion();
-  const begin = useMemo(() => storyStart(model), [model]);
-  const playback = usePlayback(model.start, model.end, { begin, autoplay: !reducedMotion });
+  const storyAt = useMemo(() => storyStart(model), [model]);
+  const playback = usePlayback(model.start, model.end, {
+    begin: reducedMotion ? storyAt : model.start,
+    autoplay: !reducedMotion,
+    cruiseUntil: reducedMotion || storyAt <= model.start ? undefined : storyAt,
+  });
   const { time } = playback;
   const [selectedFlight, setSelectedFlight] = useState<number | null>(null);
   const detail = useMemo(
@@ -284,6 +289,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           playing={playback.playing}
           speed={playback.speed}
           timeZoneLabel={timeZoneLabel(day)}
+          cruising={playback.cruising}
           onToggle={playback.toggle}
           onSeek={playback.seek}
           onSpeed={playback.setSpeed}
