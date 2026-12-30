@@ -314,6 +314,25 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
             <Stats day={day} stats={stats} />
           </dl>
+          {/* Phones 700-919px tall (taller ones show the full list; shorter ones lack the room): "Hit hardest" in one line, so
+              chains can be opened without hitting a 2px plane. */}
+          {stats.top.length > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-slate-400 sm:hidden [@media(max-height:699px)]:hidden [@media(min-height:920px)]:hidden">
+              <span className="mr-1">Hit hardest:</span>
+              {stats.top.slice(0, 3).map((a) => (
+                <button
+                  key={a.code}
+                  type="button"
+                  data-open-chain={a.code}
+                  onClick={() => openThrough(a.index)}
+                  aria-label={`${a.code} ${a.city}, ${a.minutes} minutes. Open the biggest delay chain through ${a.code}`}
+                  className="rounded-full bg-white/[0.06] px-3 py-1.5 font-medium text-slate-200"
+                >
+                  {a.code}
+                </button>
+              ))}
+            </p>
+          )}
           {!detail && <SelectHint />}
         </div>
         <Timeline
