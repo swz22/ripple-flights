@@ -137,3 +137,10 @@ body {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: -3px;
 }
+
+/* Pages that are always dark (live map, replays): darken what shows when the page is
+   overscrolled on a Mac or phone, so it never flashes the light background. */
+html:has([data-always-dark]),
+html:has([data-always-dark]) body {
+  background: #060a14;
+}

@@ -436,7 +436,7 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     setView({ target: CENTER, zoom: fitZoom, ...(reducedMotion ? {} : smooth()) });
 
   const button =
-    "grid size-8 place-items-center rounded-lg border border-white/10 bg-slate-950/80 text-slate-200 backdrop-blur transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-40";
+    "grid size-8 place-items-center rounded-lg border border-white/10 bg-slate-950/80 text-slate-200 backdrop-blur transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:text-slate-500 disabled:hover:bg-slate-950/80";
 
   return (
     <div ref={ref} data-live-map className="absolute inset-0">

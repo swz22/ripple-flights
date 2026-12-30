@@ -144,6 +144,40 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           <p className="sr-only" aria-live="polite">
             {announcement}
           </p>
+          {/* Wider screens: today's events on the map itself, so the story is visible
+              without scrolling to the cards below. */}
+          {events.length > 0 && (
+            <div className="pointer-events-none absolute bottom-3 left-3 hidden max-w-xs rounded-xl border border-white/10 bg-slate-950/85 p-2 backdrop-blur sm:block">
+              <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80">
+                Right now
+              </p>
+              <ul>
+                {events.slice(0, 5).map((e) => (
+                  <li key={`${e.code}-${e.kind}`}>
+                    <button
+                      type="button"
+                      onClick={() => focusAirport(e.code)}
+                      className="pointer-events-auto flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-white/5"
+                    >
+                      <span aria-hidden="true" style={{ color: rgb(STATUS_RGB[e.kind]) }}>
+                        {STATUS_ICON[e.kind]}
+                      </span>
+                      <span className="font-medium text-slate-100">{e.code}</span>
+                      <span className="truncate text-slate-400">{EVENT_LABELS[e.kind]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {events.length > 5 && (
+                <a
+                  href="#right-now"
+                  className="pointer-events-auto block px-2 pt-1 text-xs text-sky-300 underline-offset-4 hover:underline"
+                >
+                  {events.length - 5} more below ↓
+                </a>
+              )}
+            </div>
+          )}
           {(aircraft.status !== "live" || stale) && (
             <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-slate-400">
               {aircraft.status === "loading"
@@ -157,7 +191,7 @@ export function LiveView({ airportPages, normals }: LiveViewProps) {
           )}
         </section>
         {/* Key and credits sit under the map, so they never cover planes or each other. */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1 text-[11px] text-slate-400">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1 text-xs text-slate-400">
           <ul aria-label="Map key" className="flex flex-wrap gap-x-4 gap-y-0.5">
             {KEY.map(({ kind, label }) => (
               <li key={kind} className="flex items-center gap-1.5">
