@@ -2,15 +2,17 @@
 
 /* Replay page layouts for landscape screens of 1024px and wider. "desk" has the height
    for three columns (story, map, key); "desk-short" keeps the story above the map. */
-@custom-variant desk (@media (min-width: 64rem) and (orientation: landscape) and (min-height: 700px));
+@custom-variant desk (@media (min-width: 64rem) and (orientation: landscape) and (min-height: 600px));
 @custom-variant desk-short (@media (min-width: 64rem) and (orientation: landscape) and (
-    max-height: 699px
+    max-height: 599px
   ));
 
 :root {
   --background: #f7f8fb;
   --foreground: #0b1220;
   --muted: #5b6478;
+  /* Keyboard focus ring: at least 3:1 against the background (3.8:1 here, 9:1 on dark). */
+  --focus-ring: #0084d1;
 }
 
 @theme inline {
@@ -26,6 +28,16 @@
     --background: #070b14;
     --foreground: #e8ecf4;
     --muted: #8a93a8;
+    --focus-ring: #38bdf8;
+  }
+}
+
+/* One focus ring everywhere, so no control falls back to the browser's thin default.
+   In the base layer, so a component's own focus classes still win. */
+@layer base {
+  :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 }
 
@@ -101,13 +113,34 @@ body {
   --background: #070b14;
   --foreground: #e8ecf4;
   --muted: #8a93a8;
+  --focus-ring: #38bdf8;
   color-scheme: dark;
   color: var(--foreground);
 }
 
 /* Two-column ranked lists: fill the first column, then the second. */
 @media (min-width: 48rem) {
-  ul[style*="--rows"] {
+  :is(ul, ol)[style*="--rows"] {
     grid-template-rows: repeat(var(--rows), auto);
   }
+}
+
+/* The skip link's target: focusable so keyboard focus moves there, without a ring. */
+#main:focus {
+  outline: none;
+}
+
+/* The live map sits in a rounded box that clips overflow, so draw its focus ring inside.
+   deck.gl sets an inline "outline: none" on its event layer, hence !important. */
+[data-live-map] [tabindex]:focus-visible {
+  /* biome-ignore lint/complexity/noImportantStyles: the only way past deck.gl's inline style */
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: -3px;
+}
+
+/* Pages that are always dark (live map, replays): darken what shows when the page is
+   overscrolled on a Mac or phone, so it never flashes the light background. */
+html:has([data-always-dark]),
+html:has([data-always-dark]) body {
+  background: #060a14;
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { MeterList } from "@/components/airports/meter-list";
+import { AirportFinder } from "@/components/airports/airport-finder";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { AIRPORTS, periodLabel } from "@/lib/analytics/data";
+import { AIRPORTS, airportCity, periodLabel } from "@/lib/analytics/data";
 import { PAGE_WIDTH } from "@/lib/ui/widths";
 
 export const metadata: Metadata = {
@@ -14,12 +14,11 @@ const pct = (share: number) => `${(share * 100).toFixed(0)}%`;
 
 export default function AirportsPage() {
   const sorted = [...AIRPORTS.airports].sort((a, b) => b.late_share - a.late_share);
-  const max = sorted[0].late_share;
   return (
     <>
       <SiteHeader />
-      <main className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.wide}`}>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600 dark:text-sky-300/80">
+      <main id="main" tabIndex={-1} className={`mx-auto w-full pt-8 pb-24 ${PAGE_WIDTH.wide}`}>
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-700 dark:text-sky-300/80">
           Airports
         </p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight">Where departures run late</h1>
@@ -30,16 +29,14 @@ export default function AirportsPage() {
           airport for the best times to fly, what causes its delays, and where they spread.
         </p>
         <div className="mt-10">
-          <MeterList
-            label="Airports ranked by share of late departures"
-            max={max}
-            twoColumns
-            rows={sorted.map((a) => ({
+          <AirportFinder
+            nationalLateShare={AIRPORTS.national.late_share}
+            airports={sorted.map((a) => ({
               code: a.code,
-              value: a.late_share,
-              figure: `${pct(a.late_share)} late`,
-              detail: `${a.departures.toLocaleString("en-US")} departures`,
-              href: `/airports/${a.code}`,
+              city: airportCity(a.code),
+              name: a.name,
+              lateShare: a.late_share,
+              departures: a.departures,
             }))}
           />
         </div>

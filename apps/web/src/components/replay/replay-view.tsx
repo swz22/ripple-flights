@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePrefersReducedMotion } from "@/components/map/us-base";
@@ -13,7 +14,6 @@ import {
   progress,
   type ReplayModel,
   rippleTotals,
-  storyStart,
   topAirportsHit,
 } from "@/lib/replay/model";
 import type { ReplayDay, ReplayDayInfo } from "@/lib/replay/types";
@@ -51,24 +51,33 @@ export function ReplayView({ info, days }: ReplayViewProps) {
   // "Dallas/Fort Worth, June 7, 2026" -> the date, shown on its own line on desktop.
   const dateText = title.startsWith(`${place}, `) ? title.slice(place.length + 2) : null;
   const [day, setDay] = useState<ReplayDay | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Bumped by "Try again" to re-run the load.
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the load on retry
   useEffect(() => {
     const controller = new AbortController();
+    setFailed(false);
     loadReplayDay(date, controller.signal)
       .then(setDay)
       .catch((err: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Could not load replay data");
-        }
+        if (controller.signal.aborted) return;
+        // The details are for developers; visitors get a plain message and a way forward.
+        console.error(err);
+        setFailed(true);
       });
     return () => controller.abort();
-  }, [date]);
+  }, [date, attempt]);
 
   const model = useMemo(() => (day ? buildModel(day) : null), [day]);
 
   return (
-    <main className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="relative flex-1 overflow-hidden bg-[#060a14] text-slate-100"
+    >
       {/* Lined up with the site menu above. Desktop: the left column, beside the map. */}
       <header className="pointer-events-none absolute inset-x-0 top-0 px-4 pt-1 sm:px-6 desk:right-auto desk:w-[17.5rem] desk:pr-0">
         <div className="flex items-center gap-3">
@@ -96,37 +105,63 @@ export function ReplayView({ info, days }: ReplayViewProps) {
             <Num>{number(day.summary.spread_airports)} other airports</Num>.
           </p>
         )}
-        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500 desk:hidden [@media(max-height:500px)]:hidden max-sm:hidden">
+        <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-400 desk:hidden [@media(max-height:500px)]:hidden max-sm:hidden">
           {causeSentence(info)}
         </p>
         {/* Tall desktops: the same split as a bar, which reads faster in a narrow column. */}
-        <div className="mt-5 hidden desk:block">
+        {/* Below 760px tall the left column is short on room, so the bar steps aside. */}
+        <div className="mt-5 hidden desk:block [@media(max-height:759px)]:!hidden">
           <CauseBar day={info} />
         </div>
       </header>
 
       {model && day && <Player model={model} day={day} />}
 
-      {!day && !error && (
+      {!day && !failed && (
         <p className="absolute inset-0 grid place-items-center text-sm text-slate-400">
           Loading 20,000+ flights…
         </p>
       )}
-      {error && (
-        <p role="alert" className="absolute inset-0 grid place-items-center text-sm text-rose-300">
-          {error}
-        </p>
+      {failed && (
+        <div className="absolute inset-0 grid place-items-center px-6">
+          <div role="alert" className="max-w-sm text-center">
+            <p className="font-medium">This day's flights didn't load.</p>
+            <p className="mt-1 text-sm text-slate-400">
+              It's usually a brief network problem. Try again, or watch another day.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAttempt((a) => a + 1)}
+              className="mt-5 rounded-full bg-sky-300 px-5 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-sky-200"
+            >
+              Try again
+            </button>
+            <ul className="mt-6 space-y-1 text-sm">
+              {days
+                .filter((d) => d.date !== date)
+                .map((d) => (
+                  <li key={d.date}>
+                    <Link
+                      href={`/replay/${d.date}`}
+                      className="text-slate-300 underline-offset-4 hover:text-slate-100 hover:underline"
+                    >
+                      {d.title}
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </div>
       )}
     </main>
   );
 }
 
 function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
-  // Open just before the delays begin, playing, so the first thing visitors see is the
-  // story moving. With reduced motion, it waits at the same moment for them to press play.
+  // Play the day from the start, at normal speed. With reduced motion, wait at the start
+  // for the visitor to press play.
   const reducedMotion = usePrefersReducedMotion();
-  const begin = useMemo(() => storyStart(model), [model]);
-  const playback = usePlayback(model.start, model.end, { begin, autoplay: !reducedMotion });
+  const playback = usePlayback(model.start, model.end, { autoplay: !reducedMotion });
   const { time } = playback;
   const [selectedFlight, setSelectedFlight] = useState<number | null>(null);
   const detail = useMemo(
@@ -134,12 +169,38 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
     [model, selectedFlight],
   );
   const closePanel = useCallback(() => setSelectedFlight(null), []);
+
+  // Space plays and pauses from anywhere on the page, except where Space already means
+  // something (buttons, links, text fields, the day menu).
+  const { toggle } = playback;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== " " || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const isSlider = t instanceof HTMLInputElement && t.type === "range";
+      if (!isSlider && t?.closest("button, a, input, textarea, select, summary, [contenteditable]"))
+        return;
+      e.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggle]);
   // "Hit hardest" rows open the biggest chain through that airport: a way into the
   // chains that doesn't need a mouse.
+  // Which "Hit hardest" row opened the panel, so it can offer the next airport.
+  const [via, setVia] = useState<number | null>(null);
   const openThrough = useCallback(
-    (airport: number) => setSelectedFlight(biggestChainThrough(model, airport, time)),
+    (airport: number) => {
+      setVia(airport);
+      setSelectedFlight(biggestChainThrough(model, airport, time));
+    },
     [model, time],
   );
+  const selectFromMap = useCallback((flight: number | null) => {
+    setVia(null);
+    setSelectedFlight(flight);
+  }, []);
 
   const stats = useMemo(() => {
     let airborne = 0;
@@ -147,19 +208,23 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
     return { airborne, ...rippleTotals(model, time), top: topAirportsHit(model, time) };
   }, [model, time]);
 
+  // Opened from "Hit hardest": the next airport down the list, if any.
+  const viaPos = via === null ? -1 : stats.top.findIndex((a) => a.index === via);
+  const nextAirport = viaPos >= 0 ? stats.top[viaPos + 1] : undefined;
+
   return (
     <>
       <ReplayMap
         model={model}
         time={time}
         selected={detail ? detail.legs.map((l) => l.index) : null}
-        onSelect={setSelectedFlight}
+        onSelect={selectFromMap}
       />
       {!detail && (
         // Phones: below the map, when there's room. The key needs less room
         // than the list, so short screens keep the key and drop the list.
         <div className="pointer-events-none absolute inset-x-4 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
-          <Legend sourceAirport={day.source_airport} />
+          <Legend sourceAirport={day.source_airport} compact />
           <div className="[@media(max-height:919px)]:hidden">
             <ImpactList
               sourceAirport={day.source_airport}
@@ -172,7 +237,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
       {!detail && (
         // Tablets held upright: side by side, between the map and the controls.
         <div className="pointer-events-none absolute inset-x-6 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
-          <Legend sourceAirport={day.source_airport} />
+          <Legend sourceAirport={day.source_airport} compact />
           <ImpactList
             sourceAirport={day.source_airport}
             airports={stats.top.slice(0, 3)}
@@ -181,7 +246,7 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         </div>
       )}
       {!detail && (
-        <div className="pointer-events-none absolute top-8 right-6 hidden space-y-6 lg:landscape:block desk:top-[0.5625rem]">
+        <div className="pointer-events-none absolute top-8 right-6 hidden w-60 space-y-6 lg:landscape:block desk:top-[0.5625rem]">
           <h2 className="hidden text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80 desk:block">
             Map key
           </h2>
@@ -225,6 +290,10 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           replayAirport={day.source_airport}
           timeZoneLabel={timeZoneLabel(day)}
           onClose={closePanel}
+          next={
+            nextAirport && { code: nextAirport.code, onNext: () => openThrough(nextAirport.index) }
+          }
+          returnFocusTo={via === null ? undefined : day.airports.code[via]}
         />
       )}
 
@@ -239,6 +308,25 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
           <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
             <Stats day={day} stats={stats} />
           </dl>
+          {/* Phones 700-919px tall (taller ones show the full list; shorter ones lack the room): "Hit hardest" in one line, so
+              chains can be opened without hitting a 2px plane. */}
+          {stats.top.length > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-slate-400 sm:hidden [@media(max-height:699px)]:hidden [@media(min-height:920px)]:hidden">
+              <span className="mr-1">Hit hardest:</span>
+              {stats.top.slice(0, 3).map((a) => (
+                <button
+                  key={a.code}
+                  type="button"
+                  data-open-chain={a.code}
+                  onClick={() => openThrough(a.index)}
+                  aria-label={`${a.code} ${a.city}, ${a.minutes} minutes. Open the biggest delay chain through ${a.code}`}
+                  className="rounded-full bg-white/[0.06] px-3 py-1.5 font-medium text-slate-200"
+                >
+                  {a.code}
+                </button>
+              ))}
+            </p>
+          )}
           {!detail && <SelectHint />}
         </div>
         <Timeline

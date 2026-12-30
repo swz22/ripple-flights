@@ -6,20 +6,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const MINUTES_PER_SECOND = 30;
 
 /**
- * Animation clock: advances `time` from start to end while playing. It opens at `begin`
- * (defaults to `start`) and, when `autoplay` is set, starts playing straight away.
+ * Animation clock: advances `time` from start to end while playing. When `autoplay` is set
+ * it starts playing straight away.
  */
-export function usePlayback(
-  start: number,
-  end: number,
-  { begin = start, autoplay = false }: { begin?: number; autoplay?: boolean } = {},
-) {
-  const [time, setTime] = useState(begin);
+export function usePlayback(start: number, end: number, { autoplay = false } = {}) {
+  const [time, setTime] = useState(start);
   const [playing, setPlaying] = useState(autoplay);
   const [speed, setSpeed] = useState(1);
   const last = useRef<number | null>(null);
 
-  useEffect(() => setTime(begin), [begin]);
+  useEffect(() => setTime(start), [start]);
   // The reduced-motion preference is only known after the first render, so follow
   // `autoplay` when it changes (it settles once, before the visitor touches anything).
   useEffect(() => setPlaying(autoplay), [autoplay]);

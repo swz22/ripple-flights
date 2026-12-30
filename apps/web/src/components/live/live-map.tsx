@@ -56,6 +56,23 @@ const AIRLINER = icon(
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 2c2.2 0 3.5 3.2 3.5 7v14l22 12v5l-22-6v12l7 5v4L32 52l-10.5 3v-4l7-5V34l-22 6v-5l22-12V9c0-3.8 1.3-7 3.5-7z" fill="#fff"/></svg>',
 );
 
+// Status markers, matching the key's ■ ▲ ● (STATUS_ICON).
+const SQUARE = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect x="10" y="10" width="44" height="44" rx="4" fill="#fff"/></svg>',
+);
+const TRIANGLE = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 6 L60 56 L4 56 Z" fill="#fff"/></svg>',
+);
+const CIRCLE = icon(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#fff"/></svg>',
+);
+const STATUS_SHAPE: Record<AirportEvent["kind"], ReturnType<typeof icon>> = {
+  ground_stop: SQUARE,
+  ground_delay: TRIANGLE,
+  departure_delay: CIRCLE,
+  arrival_delay: CIRCLE,
+};
+
 interface Plane {
   plane: LivePlane;
   position: [number, number];
@@ -72,6 +89,8 @@ interface AirportMark {
 export interface FocusRequest {
   lat: number;
   lon: number;
+  /** The airport to highlight briefly once there. */
+  code?: string;
   /** Changes on every request, so asking for the same airport twice still moves the map. */
   nonce: number;
 }
@@ -124,13 +143,77 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     if (fitZoom !== 0) fitted.current = true;
   }, [fitZoom, view.zoom]);
 
-  // Zoom to an airport when asked (from the map or the list).
+  // Zoom to an airport when asked (from the map or the list), and ring it for a few
+  // seconds so it's clear which one. Narrow maps zoom one step less, or the planes crowd it.
+  const [highlight, setHighlight] = useState<{ code: string; until: number } | null>(null);
+  const narrow = size.width > 0 && size.width < 600;
   useEffect(() => {
     if (!focus) return;
     const p = project(focus.lon, focus.lat);
     if (p)
-      setView({ target: [p[0], p[1], 0], zoom: fitZoom + 3, ...(reducedMotion ? {} : smooth()) });
-  }, [focus, fitZoom, reducedMotion]);
+      setView({
+        target: [p[0], p[1], 0],
+        zoom: fitZoom + (narrow ? 2 : 3),
+        ...(reducedMotion ? {} : smooth()),
+      });
+    if (focus.code) setHighlight({ code: focus.code, until: Date.now() + 3500 });
+  }, [focus, fitZoom, reducedMotion, narrow]);
+
+  // A plain scroll wheel scrolls the page; zooming needs Ctrl or ⌘ (trackpad pinches send
+  // Ctrl+wheel, so they still zoom). Otherwise the map, which fills most of the screen,
+  // traps the wheel and visitors can't reach the airport list below it.
+  const [wheelHint, setWheelHint] = useState(false);
+  const [modKey, setModKey] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.userAgent)) setModKey("⌘");
+    const el = ref.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.stopPropagation(); // never reaches deck.gl, so the page scrolls normally
+      setWheelHint(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setWheelHint(false), 1500);
+    };
+    el.addEventListener("wheel", onWheel, { capture: true });
+    return () => {
+      el.removeEventListener("wheel", onWheel, { capture: true });
+      clearTimeout(timer);
+    };
+  }, [ref]);
+
+  // deck.gl's event layer takes keyboard focus (arrow keys pan, + and - zoom). Name it for
+  // screen readers, and show the keys while it has focus. It's added after mounting.
+  const [mapFocused, setMapFocused] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const label = () => {
+      for (const node of el.querySelectorAll("[tabindex]")) {
+        if (node.getAttribute("role") === "application") continue;
+        node.setAttribute("role", "application");
+        node.setAttribute("aria-roledescription", "map");
+        node.setAttribute(
+          "aria-label",
+          "Live map of airliners and airport delays. Arrow keys move the map, plus and minus zoom.",
+        );
+      }
+    };
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(el, { subtree: true, childList: true });
+    const onFocusIn = (e: FocusEvent) =>
+      setMapFocused((e.target as Element).getAttribute("role") === "application");
+    const onFocusOut = () => setMapFocused(false);
+    el.addEventListener("focusin", onFocusIn);
+    el.addEventListener("focusout", onFocusOut);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("focusin", onFocusIn);
+      el.removeEventListener("focusout", onFocusOut);
+    };
+  }, [ref]);
 
   const level = view.zoom - fitZoom;
   const scale = 2 ** view.zoom;
@@ -180,6 +263,19 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
       MAX_LABELS,
     );
   }, [planes, level, size, scale, view.target]);
+
+  const airportLabels = useMemo(() => {
+    if (!size.width) return airports;
+    const [cx, cy] = view.target;
+    return declutter(
+      airports,
+      (a) => [
+        (a.position[0] - cx) * scale + size.width / 2,
+        (a.position[1] - cy) * scale + size.height / 2,
+      ],
+      { width: 34, height: 16 },
+    );
+  }, [airports, size, scale, view.target]);
 
   const silhouette = level >= SILHOUETTE_FROM;
   const planeSize = silhouette
@@ -266,23 +362,49 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
       fontSettings: { sdf: true },
       updateTriggers: { getPosition: now, getPixelOffset: planeSize },
     }),
-    new ScatterplotLayer<AirportMark>({
+    // Each status has its own shape (as in the key below the map), so ground stops and
+    // delay programs never differ by colour alone. A larger dark copy underneath outlines it.
+    new IconLayer<AirportMark>({
+      id: "status-outline",
+      data: airports,
+      coordinateSystem: CARTESIAN,
+      getPosition: (a) => a.position,
+      getIcon: (a) => STATUS_SHAPE[a.kind],
+      getSize: 17,
+      getColor: [6, 10, 20, 255],
+      sizeUnits: "pixels",
+    }),
+    new IconLayer<AirportMark>({
       id: "status-dot",
       data: airports,
       coordinateSystem: CARTESIAN,
       getPosition: (a) => a.position,
-      getRadius: 5,
-      getFillColor: (a) => [...STATUS_RGB[a.kind], 255],
-      getLineColor: [6, 10, 20, 255],
-      stroked: true,
-      lineWidthUnits: "pixels",
-      getLineWidth: 1.5,
-      radiusUnits: "pixels",
+      getIcon: (a) => STATUS_SHAPE[a.kind],
+      getSize: 12,
+      getColor: (a) => [...STATUS_RGB[a.kind], 255],
+      sizeUnits: "pixels",
       pickable: true,
+    }),
+    new ScatterplotLayer<AirportMark>({
+      id: "status-highlight",
+      data:
+        highlight && now < highlight.until ? airports.filter((a) => a.code === highlight.code) : [],
+      coordinateSystem: CARTESIAN,
+      getPosition: (a) => a.position,
+      getRadius: 14 + 10 * pulse,
+      getLineColor: [255, 255, 255, Math.round(230 * (1 - pulse))],
+      stroked: true,
+      filled: false,
+      lineWidthUnits: "pixels",
+      getLineWidth: 2,
+      radiusUnits: "pixels",
+      updateTriggers: { getRadius: pulse, getLineColor: pulse },
     }),
     new TextLayer<AirportMark>({
       id: "status-label",
-      data: airports,
+      // One label per patch of screen, most serious first (the order events arrive in),
+      // so nearby airports such as FLL and MIA don't print over each other.
+      data: airportLabels,
       coordinateSystem: CARTESIAN,
       getPosition: (a) => a.position,
       getText: (a) => a.code,
@@ -299,7 +421,12 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
 
   const zoomBy = (delta: number) =>
     setView((v) => ({
-      target: v.target,
+      // From "whole US", zooming in heads for the most disrupted airport (events arrive
+      // most serious first) rather than the middle of the country.
+      target:
+        delta > 0 && v.zoom - fitZoom <= 0.01 && airports[0]
+          ? [airports[0].position[0], airports[0].position[1], 0]
+          : v.target,
       zoom: Math.min(fitZoom + MAX_ZOOM_IN, Math.max(fitZoom, v.zoom + delta)),
       ...(reducedMotion
         ? {}
@@ -309,10 +436,10 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
     setView({ target: CENTER, zoom: fitZoom, ...(reducedMotion ? {} : smooth()) });
 
   const button =
-    "grid size-8 place-items-center rounded-lg border border-white/10 bg-slate-950/80 text-slate-200 backdrop-blur transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-40";
+    "grid size-8 place-items-center rounded-lg border border-white/10 bg-slate-950/80 text-slate-200 backdrop-blur transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:text-slate-500 disabled:hover:bg-slate-950/80";
 
   return (
-    <div ref={ref} className="absolute inset-0">
+    <div ref={ref} data-live-map className="absolute inset-0">
       <DeckGL
         key={generation}
         views={VIEW}
@@ -387,9 +514,23 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
           </button>
         )}
       </div>
-      {level <= 0.01 && (
-        <p className="pointer-events-none absolute top-3 left-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs text-slate-200 ring-1 ring-white/10 sm:text-sm">
-          Scroll, pinch or use + to zoom in
+      {(wheelHint || mapFocused || level <= 0.01) && (
+        <p
+          aria-hidden={!wheelHint}
+          className="pointer-events-none absolute top-3 left-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs text-slate-200 ring-1 ring-white/10 sm:text-sm"
+        >
+          {wheelHint ? (
+            `Hold ${modKey} and scroll to zoom`
+          ) : mapFocused ? (
+            "Arrow keys move · + and − zoom"
+          ) : (
+            <>
+              <span className="pointer-coarse:hidden">
+                {modKey} + scroll, pinch or + to zoom in
+              </span>
+              <span className="hidden pointer-coarse:inline">Pinch or + to zoom in</span>
+            </>
+          )}
         </p>
       )}
     </div>

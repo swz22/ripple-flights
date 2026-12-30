@@ -16,7 +16,7 @@ export function ImpactList({ sourceAirport, airports, onOpen }: ImpactListProps)
         Hit hardest by {sourceAirport}
       </h2>
       {airports.length === 0 ? (
-        <p className="mt-2 text-xs text-slate-500">No delay passed on yet.</p>
+        <p className="mt-2 text-xs text-slate-400">No delay passed on yet.</p>
       ) : (
         <ol className="mt-2 space-y-0.5">
           {airports.map((a) => {
@@ -26,7 +26,7 @@ export function ImpactList({ sourceAirport, airports, onOpen }: ImpactListProps)
                 <span className="flex justify-between gap-2">
                   <span className="truncate text-slate-200">
                     <span className="font-medium">{a.code}</span>{" "}
-                    <span className="text-slate-500">{a.city}</span>
+                    <span className="text-slate-400">{a.city}</span>
                   </span>
                   <span className="shrink-0 font-mono tabular-nums text-slate-300">
                     {a.minutes.toLocaleString("en-US")} min

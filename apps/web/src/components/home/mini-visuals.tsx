@@ -1,9 +1,10 @@
 import { AIRPORT_PLACES } from "@/lib/analytics/data";
 import { project } from "@/lib/replay/projection";
 
-const BLUE = "37,125,224";
+// Mixed from the card's text colour (darker blue in light mode, lighter in dark), with a
+// floor high enough that the quietest cells still show on a dark card.
 const shade = (value: number, max: number) =>
-  `rgba(${BLUE},${(0.12 + 0.88 * Math.min(1, value / max)).toFixed(2)})`;
+  `color-mix(in srgb, currentColor ${Math.round(25 + 75 * Math.min(1, value / max))}%, transparent)`;
 
 /** Every day as a tiny square, darker when more flights ran late. */
 export function MiniCalendar({ days }: { days: { date: string; late_share: number }[] }) {
@@ -76,7 +77,7 @@ export function MiniMap({ codes, highlight }: { codes: string[]; highlight?: str
             cx={p[0]}
             cy={p[1]}
             r={highlight?.includes(code) ? 16 : 9}
-            fill={highlight?.includes(code) ? "#f18a59" : `rgb(${BLUE})`}
+            fill={highlight?.includes(code) ? "#f18a59" : "currentColor"}
             fillOpacity={highlight?.includes(code) ? 0.9 : 0.55}
           />
         ))}

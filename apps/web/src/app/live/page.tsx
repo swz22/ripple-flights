@@ -26,7 +26,7 @@ async function normalTable(): Promise<NormalTable> {
 
 export default async function LivePage() {
   return (
-    <div className="theme-dark flex flex-1 flex-col bg-[#060a14]">
+    <div data-always-dark className="theme-dark flex flex-1 flex-col bg-[#060a14]">
       <SiteHeader width="full" />
       <LiveView airportPages={AIRPORTS.airports.map((a) => a.code)} normals={await normalTable()} />
       <SiteFooter width="full" />

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AIRPORT_PLACES, AIRPORTS, airportCity, hourLabel, loadAirport, periodLabel } from "./data";
+import {
+  AIRPORT_PLACES,
+  AIRPORTS,
+  airportCity,
+  hourLabel,
+  loadAirport,
+  ordinal,
+  periodLabel,
+  spreadRank,
+} from "./data";
 
 describe("analytics data", () => {
   it("lists 50 airports with national figures", () => {
@@ -28,5 +37,28 @@ describe("airport places", () => {
       expect(Number.isFinite(lat) && Number.isFinite(lon)).toBe(true);
       expect(tz).toMatch(/^(America|Pacific)\//);
     }
+  });
+
+  it("ranks airports by delay passed on", async () => {
+    const ranks = await Promise.all(AIRPORTS.airports.map((a) => spreadRank(a.code)));
+    expect([...ranks].sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual(
+      Array.from({ length: 50 }, (_, i) => i + 1),
+    );
+    expect(await spreadRank("ZZZ")).toBeNull();
+  });
+
+  it("writes ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 50].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "50th",
+    ]);
   });
 });

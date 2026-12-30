@@ -17,6 +17,31 @@ export interface AircraftStream {
 }
 
 /**
+ * Drops areas older than MAX_AREA_AGE_MS. Run on a timer as well as on new data, so if
+ * the feed goes quiet, old positions disappear instead of drifting on as if live; once
+ * nothing is left, a "live" stream becomes "paused".
+ */
+export function pruneStale(state: AircraftStream, now: number): AircraftStream {
+  let changed = false;
+  const areas = new Map(state.areas);
+  for (const [k, v] of areas) {
+    if (now - v.fetchedAt > MAX_AREA_AGE_MS) {
+      areas.delete(k);
+      changed = true;
+    }
+  }
+  if (!changed) return state;
+  return { areas, status: areas.size === 0 && state.status === "live" ? "paused" : state.status };
+}
+
+/** When the newest area arrived, or null before any did. */
+export function lastUpdate(areas: Map<number, AreaData>): number | null {
+  let latest: number | null = null;
+  for (const v of areas.values()) latest = Math.max(latest ?? 0, v.fetchedAt);
+  return latest;
+}
+
+/**
  * Reads the aircraft stream every `intervalMs` while the tab is visible, adding each
  * area to the map as soon as it arrives. Waits longer after failures.
  */
@@ -56,10 +81,7 @@ export function useAircraftStream(intervalMs = 90_000): AircraftStream {
               setState((s) => {
                 const areas = new Map(s.areas);
                 areas.set(msg.area, { fetchedAt: msg.fetchedAt, columns: msg.aircraft });
-                for (const [k, v] of areas) {
-                  if (Date.now() - v.fetchedAt > MAX_AREA_AGE_MS) areas.delete(k);
-                }
-                return { areas, status: "live" };
+                return pruneStale({ areas, status: "live" }, Date.now());
               });
             } else if (msg.type === "done") {
               error = msg.error;
@@ -88,10 +110,12 @@ export function useAircraftStream(intervalMs = 90_000): AircraftStream {
     };
 
     read();
+    const pruner = setInterval(() => setState((s) => pruneStale(s, Date.now())), 30_000);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      clearInterval(pruner);
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisible);
     };

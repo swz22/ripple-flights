@@ -2,7 +2,7 @@
 
 import type { ECElementEvent } from "echarts/core";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { EChart } from "@/components/charts/echart";
 import { TableView } from "@/components/charts/table-view";
 import { number, percent } from "@/components/charts/theme";
@@ -13,6 +13,8 @@ import { useNarrow } from "./use-narrow";
 interface DelayCalendarProps {
   days: { date: string; flights: number; late_share: number }[];
   replays: ReplayDayInfo[];
+  /** The takeaway, read out to screen readers with the chart's name. */
+  finding?: string;
 }
 
 const longDate = (iso: string) =>
@@ -24,7 +26,7 @@ const longDate = (iso: string) =>
   });
 
 /** Every day, shaded by the share of flights that arrived 15+ min late. Replay days are ringed. */
-export function DelayCalendar({ days, replays }: DelayCalendarProps) {
+export function DelayCalendar({ days, replays, finding }: DelayCalendarProps) {
   const theme = useChartTheme();
   const narrow = useNarrow();
   const router = useRouter();
@@ -59,6 +61,9 @@ export function DelayCalendar({ days, replays }: DelayCalendarProps) {
         itemWidth: 10,
         itemHeight: 160,
         text: [`${percent(max)} late`, "0%"],
+        // The label shown on the key while hovering a cell; without it ECharts rounds the
+        // raw share (0.55) to a whole number and shows "1".
+        formatter: (value: unknown) => percent(Number(value)),
         textStyle: { color: theme.textSecondary, fontSize: 11 },
         inRange: { color: theme.sequential },
       },
@@ -71,7 +76,11 @@ export function DelayCalendar({ days, replays }: DelayCalendarProps) {
         bottom: 56,
         cellSize: ["auto", "auto"],
         itemStyle: { color: theme.surface, borderColor: theme.surface, borderWidth: 2 },
-        splitLine: { show: false },
+        // Thin month dividers, so it's clear where each month starts.
+        splitLine: {
+          show: true,
+          lineStyle: { color: theme.textPrimary, opacity: 0.55, width: 1.5 },
+        },
         dayLabel: {
           firstDay: 1,
           nameMap: ["S", "M", "T", "W", "T", "F", "S"],
@@ -101,10 +110,19 @@ export function DelayCalendar({ days, replays }: DelayCalendarProps) {
     [days, first, last, max, narrow, replayByDate, theme],
   );
 
+  // On touch screens a tap shows the day's numbers first; a second tap on the same day
+  // opens its replay, so reading a value never takes the visitor off the page.
+  const lastTap = useRef<string | null>(null);
   const onClick = useCallback(
     (p: ECElementEvent) => {
       const date = (p.data as { value: [string] } | undefined)?.value?.[0];
-      if (date && replayByDate.has(date)) router.push(`/replay/${date}`);
+      if (!date || !replayByDate.has(date)) return;
+      const touch = window.matchMedia("(pointer: coarse)").matches;
+      if (touch && lastTap.current !== date) {
+        lastTap.current = date;
+        return;
+      }
+      router.push(`/replay/${date}`);
     },
     [replayByDate, router],
   );
@@ -114,7 +132,7 @@ export function DelayCalendar({ days, replays }: DelayCalendarProps) {
       <EChart
         option={option}
         height={narrow ? 1040 : 320}
-        label="Calendar of 2026 showing how many flights arrived late each day"
+        label={`Calendar of each day, showing how many flights arrived late.${finding ? ` ${finding}` : ""}`}
         onClick={onClick}
       />
       <TableView

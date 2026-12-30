@@ -61,6 +61,19 @@ describe("readableReason", () => {
     expect(readableReason("volume")).toBe("heavy traffic");
   });
 
+  it("explains traffic management programs", () => {
+    expect(readableReason("TM Initiatives:MIT:VOL")).toBe(
+      "heavy traffic, with extra spacing between flights",
+    );
+    expect(readableReason("tm initiatives esp vol")).toBe(
+      "heavy traffic, with extra spacing between flights",
+    );
+    expect(readableReason("TM Initiatives:MIT:WX")).toBe(
+      "weather, with extra spacing between flights",
+    );
+    expect(readableReason("TM Initiatives")).toBe("traffic management");
+  });
+
   it("hides reasons that say nothing", () => {
     expect(readableReason("other")).toBeNull();
     expect(readableReason(null)).toBeNull();

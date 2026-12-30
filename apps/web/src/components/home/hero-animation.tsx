@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { HeroData } from "@/lib/replay/hero-data";
 import { formatClock } from "@/lib/replay/model";
 import { MAP_HEIGHT } from "@/lib/replay/projection";
@@ -85,6 +85,8 @@ const MERGE_SECONDS = 0.8;
  */
 export function HeroAnimation({ data, outline, borders, extras }: HeroAnimationProps) {
   const land = useOutline(outline);
+  // Anything that moves on its own for more than 5 seconds needs a way to stop it.
+  const [paused, setPaused] = useState(false);
   const states = useMemo(
     () => (borders && typeof Path2D !== "undefined" ? new Path2D(borders) : null),
     [borders],
@@ -217,6 +219,13 @@ export function HeroAnimation({ data, outline, borders, extras }: HeroAnimationP
       ctx.globalCompositeOperation = "source-over";
       glowDot(f, sx, sy, 6, 0.9 + 0.1 * Math.sin(f.time * 2.5), ICE);
 
+      // The airport the story starts from keeps its label the whole time.
+      ctx.textAlign = "center";
+      ctx.font = `700 ${small ? 11 : 13}px system-ui, sans-serif`;
+      const [spx, spy] = toPx(sx, sy);
+      ctx.fillStyle = `rgba(${WHITE},${0.95 * fade})`;
+      ctx.fillText(extras.sourceCode, spx, spy + (small ? 20 : 26));
+
       // Brief labels on the biggest airports as the delay first reaches them.
       ctx.textAlign = "center";
       ctx.font = `600 ${small ? 10 : 12}px system-ui, sans-serif`;
@@ -225,8 +234,10 @@ export function HeroAnimation({ data, outline, borders, extras }: HeroAnimationP
         if (age < 0 || age > 2.2) continue;
         const alpha = Math.min(1, age / 0.3) * Math.min(1, (2.2 - age) / 0.5) * fade;
         const [px, py] = toPx(a.x, a.y);
+        // Kept inside the canvas, so coastal airports like SFO aren't cut off.
+        const half = ctx.measureText(a.code).width / 2 + 4;
         ctx.fillStyle = `rgba(${WHITE},${0.9 * alpha})`;
-        ctx.fillText(a.code, px, py - 14);
+        ctx.fillText(a.code, Math.min(f.width - half, Math.max(half, px)), py - 14);
       }
 
       // Clock and running count while the day plays, then the day's totals: one line in the
@@ -247,10 +258,16 @@ export function HeroAnimation({ data, outline, borders, extras }: HeroAnimationP
       const strong = `600 ${small ? 11 : 13}px system-ui, sans-serif`;
       if (f.time < PLAY_SECONDS + 0.3) {
         const minutes = data.startMin + f.day * (data.endMin - data.startMin);
-        const reached = data.passedOnAt.filter((t) => t <= f.day).length;
+        // The day's total also counts airports off this map (Alaska, Hawaii, Puerto Rico);
+        // add them by the end of the day so the count lands on the same total.
+        const offMap = Math.max(0, extras.totals.airports - data.passedOnAt.length);
+        const reached =
+          data.passedOnAt.filter((t) => t <= f.day).length + (f.day >= 1 ? offMap : 0);
+        const clock = formatClock(minutes);
+        const nextDay = clock.endsWith(" +1");
         line([
           {
-            text: `${formatClock(minutes)} ${extras.tzLabel}`,
+            text: `${nextDay ? clock.slice(0, -3) : clock} ${extras.tzLabel}${nextDay ? " (next day)" : ""}`,
             font: `600 ${small ? 11 : 13}px ui-monospace, SFMono-Regular, Menlo, monospace`,
             color: `rgba(${WHITE},0.92)`,
           },
@@ -284,18 +301,34 @@ export function HeroAnimation({ data, outline, borders, extras }: HeroAnimationP
       }
     },
     (width) => (width < 640 ? 26 : 36),
+    paused,
   );
 
   return (
-    <Link
-      href={extras.href}
-      aria-label={extras.label}
-      className="group relative block h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-    >
-      <canvas ref={ref} className="h-full w-full" />
-      <span className="pointer-events-none absolute top-3 right-3 rounded-full border border-white/15 bg-slate-950/70 px-3 py-1 text-xs text-slate-200 opacity-0 backdrop-blur transition group-hover:opacity-100 group-focus-visible:opacity-100">
-        Watch the full replay →
-      </span>
-    </Link>
+    <div className="relative h-full w-full">
+      <Link
+        href={extras.href}
+        aria-label={extras.label}
+        className="group relative block h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+      >
+        <canvas ref={ref} className="h-full w-full" />
+        <span className="pointer-events-none absolute top-3 right-3 rounded-full border border-white/15 bg-slate-950/70 px-3 py-1 text-xs text-slate-200 opacity-0 backdrop-blur transition group-hover:opacity-100 group-focus-visible:opacity-100">
+          Watch the full replay →
+        </span>
+      </Link>
+      {/* Bottom left, in the strip under the map (the caption is on the right). */}
+      <button
+        type="button"
+        onClick={() => setPaused((p) => !p)}
+        aria-pressed={paused}
+        className="absolute bottom-0 left-1 flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs text-slate-300 transition hover:text-white motion-reduce:hidden"
+      >
+        <svg viewBox="0 0 16 16" className="size-3" fill="currentColor" aria-hidden="true">
+          {paused ? <path d="M4 2.5v11l9-5.5z" /> : <path d="M4 2h3v12H4zM9 2h3v12H9z" />}
+        </svg>
+        {paused ? "Play" : "Pause"}
+        <span className="sr-only"> the animation</span>
+      </button>
+    </div>
   );
 }

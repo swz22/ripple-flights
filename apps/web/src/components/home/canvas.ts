@@ -36,7 +36,11 @@ export function useCanvasLoop(
   draw: (frame: Frame) => void,
   /** Pixels to keep free below the map for text, given the canvas width. */
   stripFor: (width: number) => number = () => 0,
+  /** Paused: hold the still frame (the finished day) until played again. */
+  paused = false,
 ) {
+  const pausedRef = useRef(paused);
+  const controls = useRef<((paused: boolean) => void) | null>(null);
   const stripRef = useRef(stripFor);
   stripRef.current = stripFor;
   const ref = useRef<HTMLCanvasElement>(null);
@@ -56,6 +60,8 @@ export function useCanvasLoop(
     let start = performance.now();
 
     const render = (time: number) => {
+      // Nothing to draw until the canvas has a size (the pause control can ask earlier).
+      if (!width || !height) return;
       const dpr = window.devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -83,7 +89,7 @@ export function useCanvasLoop(
       raf = requestAnimationFrame(tick);
     };
     const play = () => {
-      if (reduced) return render(STILL_SECONDS);
+      if (reduced || pausedRef.current) return render(STILL_SECONDS);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
     };
@@ -108,12 +114,25 @@ export function useCanvasLoop(
     });
     seen.observe(canvas);
 
+    controls.current = (nowPaused) => {
+      cancelAnimationFrame(raf);
+      if (nowPaused || !visible) return render(STILL_SECONDS);
+      start = performance.now();
+      play();
+    };
+
     return () => {
+      controls.current = null;
       cancelAnimationFrame(raf);
       resize.disconnect();
       seen.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    controls.current?.(paused);
+  }, [paused]);
 
   return ref;
 }

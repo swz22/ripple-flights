@@ -65,7 +65,9 @@ export function Timeline({
                 type="button"
                 onClick={() => onSpeed(s)}
                 aria-pressed={speed === s}
-                className={`rounded-md px-2 py-0.5 text-xs tabular-nums transition ${
+                // The invisible ::after stretches the tap area to 44px tall without moving
+                // anything; it stops 2px short sideways so neighbours never overlap.
+                className={`relative rounded-md px-2 py-0.5 text-xs tabular-nums transition after:absolute after:-inset-x-0.5 after:-inset-y-3 after:content-[''] ${
                   speed === s
                     ? "bg-slate-100/15 text-slate-50"
                     : "text-slate-400 hover:text-slate-200"
@@ -83,14 +85,23 @@ export function Timeline({
           step={1}
           value={time}
           onChange={(e) => onSeek(Number(e.target.value))}
+          // Arrow keys move 15 minutes (an hour with Shift) instead of the browser's one
+          // minute of a 1,440-minute day.
+          onKeyDown={(e) => {
+            const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            onSeek(time + dir * (e.shiftKey ? 60 : 15));
+          }}
           aria-label="Time of day"
+          aria-keyshortcuts="Space ArrowLeft ArrowRight"
           aria-valuetext={formatClock(time)}
           className="timeline-range mt-1 w-full"
           style={
             { "--progress": `${((time - start) / (end - start)) * 100}%` } as React.CSSProperties
           }
         />
-        <div className="relative mt-1 h-4 text-[10px] text-slate-500" aria-hidden="true">
+        <div className="relative mt-1 h-4 text-[11px] text-slate-400" aria-hidden="true">
           {hours.map((h) => (
             <span
               key={h}
