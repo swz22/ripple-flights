@@ -40,11 +40,16 @@ export function MeterList({
           </>
         );
         return (
-          <li key={row.code} className="text-sm">
+          <li key={row.code} className="relative text-sm">
             <div className="flex items-baseline justify-between gap-3">
               <span className="truncate">
                 {row.href ? (
-                  <Link href={row.href} className="underline-offset-4 hover:underline">
+                  // The ::after covers the whole row (name, figure and bar) and a little of
+                  // the gap around it, so the tap target is the row, not just the name.
+                  <Link
+                    href={row.href}
+                    className="underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] hover:underline"
+                  >
                     {name}
                   </Link>
                 ) : (

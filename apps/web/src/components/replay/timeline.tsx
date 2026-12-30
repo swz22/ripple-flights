@@ -65,7 +65,9 @@ export function Timeline({
                 type="button"
                 onClick={() => onSpeed(s)}
                 aria-pressed={speed === s}
-                className={`rounded-md px-2 py-0.5 text-xs tabular-nums transition ${
+                // The invisible ::after stretches the tap area to 44px tall without moving
+                // anything; it stops 2px short sideways so neighbours never overlap.
+                className={`relative rounded-md px-2 py-0.5 text-xs tabular-nums transition after:absolute after:-inset-x-0.5 after:-inset-y-3 after:content-[''] ${
                   speed === s
                     ? "bg-slate-100/15 text-slate-50"
                     : "text-slate-400 hover:text-slate-200"
