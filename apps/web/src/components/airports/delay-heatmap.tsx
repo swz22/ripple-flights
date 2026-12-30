@@ -15,6 +15,8 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
  * A lone midnight flight on Mondays would otherwise stretch the chart over empty
  * early-morning hours. Every cell is still in the table view.
  */
+const HEAT_MAX = 0.6;
+
 export function visibleHours(cells: HeatmapCell[], minDays = 4): number[] {
   const days = new Map<number, number>();
   for (const c of cells) days.set(c.hour, (days.get(c.hour) ?? 0) + 1);
@@ -29,13 +31,16 @@ export function visibleHours(cells: HeatmapCell[], minDays = 4): number[] {
 export function DelayHeatmap({ cells, airport }: { cells: HeatmapCell[]; airport: string }) {
   const theme = useChartTheme();
   const hours = useMemo(() => visibleHours(cells), [cells]);
-  const max = Math.ceil(Math.max(...cells.map((c) => c.late_share)) * 10) / 10;
+  // One scale for every airport, so the same blue means the same share everywhere. 99%
+  // of hours across the 50 airports are under 60% late; the rest show as "60%+".
+  const max = HEAT_MAX;
 
   const option = useMemo(
     () => ({
       animation: false,
-      grid: { left: 40, right: 8, top: 4, bottom: 64 },
+      grid: { left: 40, right: 8, top: 4, bottom: 84 },
       tooltip: {
+        confine: true,
         backgroundColor: theme.tooltipBg,
         borderColor: theme.tooltipBorder,
         textStyle: { color: theme.textPrimary, fontSize: 12 },
@@ -49,7 +54,11 @@ export function DelayHeatmap({ cells, airport }: { cells: HeatmapCell[]; airport
         data: hours.map(hourLabel),
         axisLine: { lineStyle: { color: theme.axis } },
         axisTick: { show: false },
-        axisLabel: { color: theme.textSecondary, fontSize: 10, interval: 2 },
+        axisLabel: { color: theme.textSecondary, fontSize: 11, interval: 2 },
+        name: "Scheduled departure (local time)",
+        nameLocation: "middle",
+        nameGap: 26,
+        nameTextStyle: { color: theme.textSecondary, fontSize: 11 },
         splitArea: { show: false },
       },
       yAxis: {
@@ -71,7 +80,7 @@ export function DelayHeatmap({ cells, airport }: { cells: HeatmapCell[]; airport
         bottom: 0,
         itemWidth: 10,
         itemHeight: 160,
-        text: [`${percent(max)} late`, "0%"],
+        text: [`${percent(max)}+ late`, "0%"],
         // The label shown on the key while hovering a cell; without it ECharts rounds the
         // raw share (0.55) to a whole number and shows "1".
         formatter: (value: unknown) => percent(Number(value)),
@@ -90,7 +99,7 @@ export function DelayHeatmap({ cells, airport }: { cells: HeatmapCell[]; airport
         },
       ],
     }),
-    [cells, hours, max, theme],
+    [cells, hours, theme],
   );
 
   return (

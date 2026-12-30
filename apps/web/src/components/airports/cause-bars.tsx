@@ -42,8 +42,8 @@ export function CauseBars({ airport, causes, national }: CauseBarsProps) {
     return {
       animation: false,
       grid: { left: 140, right: 48, top: 28, bottom: 8 },
-      legend: { show: false },
       tooltip: {
+        confine: true,
         trigger: "axis",
         axisPointer: { type: "shadow" },
         backgroundColor: theme.tooltipBg,

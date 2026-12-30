@@ -20,6 +20,7 @@ export function MeterList({
   twoColumns = false,
   ordered = false,
   reference,
+  bars = true,
 }: {
   rows: MeterRow[];
   max: number;
@@ -30,6 +31,8 @@ export function MeterList({
   ordered?: boolean;
   /** A value to mark on every bar, e.g. the US average, with its label. */
   reference?: { value: number; label: string };
+  /** False for lists whose values are too close for bars to say anything. */
+  bars?: boolean;
 }) {
   const half = Math.ceil(rows.length / 2);
   const List = ordered ? "ol" : "ul";
@@ -74,7 +77,9 @@ export function MeterList({
                 </span>
                 <span className="shrink-0 tabular-nums">{row.figure}</span>
               </div>
-              <div className="relative mt-1.5 h-1.5 rounded-full bg-current/10">
+              <div
+                className={`relative mt-1.5 h-1.5 rounded-full bg-current/10 ${bars ? "" : "hidden"}`}
+              >
                 <div
                   className="h-1.5 rounded-full bg-[#257de0] dark:bg-[#338ced]"
                   style={{ width: `${Math.max(2, (row.value / max) * 100)}%` }}
