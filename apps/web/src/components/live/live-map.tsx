@@ -132,6 +132,30 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
       setView({ target: [p[0], p[1], 0], zoom: fitZoom + 3, ...(reducedMotion ? {} : smooth()) });
   }, [focus, fitZoom, reducedMotion]);
 
+  // A plain scroll wheel scrolls the page; zooming needs Ctrl or ⌘ (trackpad pinches send
+  // Ctrl+wheel, so they still zoom). Otherwise the map, which fills most of the screen,
+  // traps the wheel and visitors can't reach the airport list below it.
+  const [wheelHint, setWheelHint] = useState(false);
+  const [modKey, setModKey] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.userAgent)) setModKey("⌘");
+    const el = ref.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.stopPropagation(); // never reaches deck.gl, so the page scrolls normally
+      setWheelHint(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setWheelHint(false), 1500);
+    };
+    el.addEventListener("wheel", onWheel, { capture: true });
+    return () => {
+      el.removeEventListener("wheel", onWheel, { capture: true });
+      clearTimeout(timer);
+    };
+  }, [ref]);
+
   const level = view.zoom - fitZoom;
   const scale = 2 ** view.zoom;
 
@@ -387,9 +411,21 @@ export function LiveMap({ planes: livePlanes, events, focus, onAirportClick }: L
           </button>
         )}
       </div>
-      {level <= 0.01 && (
-        <p className="pointer-events-none absolute top-3 left-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs text-slate-200 ring-1 ring-white/10 sm:text-sm">
-          Scroll, pinch or use + to zoom in
+      {(wheelHint || level <= 0.01) && (
+        <p
+          aria-hidden={!wheelHint}
+          className="pointer-events-none absolute top-3 left-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs text-slate-200 ring-1 ring-white/10 sm:text-sm"
+        >
+          {wheelHint ? (
+            `Hold ${modKey} and scroll to zoom`
+          ) : (
+            <>
+              <span className="pointer-coarse:hidden">
+                {modKey} + scroll, pinch or + to zoom in
+              </span>
+              <span className="hidden pointer-coarse:inline">Pinch or + to zoom in</span>
+            </>
+          )}
         </p>
       )}
     </div>
