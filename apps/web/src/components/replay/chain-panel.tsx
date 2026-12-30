@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { delayColor } from "@/lib/replay/colors";
-import { type ChainDetail, type ChainLeg, formatClock } from "@/lib/replay/model";
+import { type ChainDetail, type ChainLeg, delayOrigin, formatClock } from "@/lib/replay/model";
 
 const rgb = (minutes: number) => {
   const [r, g, b] = delayColor(minutes);
@@ -16,38 +16,85 @@ function lateLabel(minutes: number) {
 
 interface ChainPanelProps {
   detail: ChainDetail;
+  /** The airport this replay is about, e.g. "DFW". */
+  replayAirport: string;
   timeZoneLabel: string;
   onClose: () => void;
 }
 
-export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) {
+export function ChainPanel({ detail, replayAirport, timeZoneLabel, onClose }: ChainPanelProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Move focus into the panel when it opens, so keyboard and screen-reader users land on
+  // it, and hand it back on close. A "Hit hardest" row that opened it is re-rendered while
+  // the panel is open, so focus returns to the new row for the same airport.
+  const panel = useRef<HTMLElement>(null);
+  // Read during the first render: by the time effects run, the row that opened the panel
+  // has already been removed and focus has fallen back to the page.
+  const [opener] = useState(() =>
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      const code = opener?.dataset.openChain;
+      requestAnimationFrame(() => {
+        // The phone, tablet and desktop lists all exist; only one is visible.
+        const row = code
+          ? [...document.querySelectorAll<HTMLElement>(`[data-open-chain="${code}"]`)].find(
+              (r) => r.offsetParent !== null,
+            )
+          : undefined;
+        (row ?? (opener?.isConnected ? opener : null))?.focus({ preventScroll: true });
+      });
+    };
+  }, [opener]);
+
   const isChain = detail.legs.length > 1;
+  // Any plane can be clicked, so some chains began elsewhere; say so instead of letting
+  // them pass as part of this airport's story.
+  const elsewhere = isChain && detail.sourceAirport !== replayAirport;
 
   return (
     <aside
+      ref={panel}
+      tabIndex={-1}
       data-chain-panel
       aria-label="Delay chain"
-      className="absolute inset-x-3 bottom-3 z-10 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:w-96"
+      // Phones: just above the timeline (its 115px plus a gap), so play and the slider
+      // stay usable while reading; short enough to leave some map showing.
+      className="absolute inset-x-3 bottom-32 z-10 max-h-[40dvh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/90 p-5 shadow-2xl outline-none backdrop-blur-md sm:inset-x-auto sm:top-32 sm:right-6 sm:bottom-auto sm:max-h-[60vh] sm:w-96"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-sky-300/80">
-            {isChain ? "Delay chain" : "Flight"}
+            {elsewhere
+              ? `Not part of ${replayAirport}'s ripple`
+              : isChain
+                ? "Delay chain"
+                : "Flight"}
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">
             {detail.tail ? `Aircraft ${detail.tail}` : "Unknown aircraft"}
           </h2>
           {isChain && (
             <p className="mt-1 text-sm text-slate-400">
-              Started at {detail.sourceAirport}. Passed on{" "}
-              <span className="text-slate-100">{detail.totalCarried} min</span> of delay across{" "}
-              {detail.legs.length - 1} later {detail.legs.length === 2 ? "flight" : "flights"}.
+              Delay began at {detail.sourceAirport}
+              {elsewhere && (
+                <>
+                  , <span className="text-slate-100">not {replayAirport}</span>: one of the day's
+                  other delays
+                </>
+              )}
+              . Passed on <span className="text-slate-100">{detail.totalCarried} min</span> of delay
+              across {detail.legs.length - 1} later{" "}
+              {detail.legs.length === 2 ? "flight" : "flights"}.
             </p>
           )}
         </div>
@@ -72,7 +119,7 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
 
       <ol className="mt-4 space-y-3">
         {detail.legs.map((leg, i) => (
-          <Leg key={leg.index} leg={leg} first={i === 0} />
+          <Leg key={leg.index} leg={leg} first={i === 0} isChain={isChain} />
         ))}
       </ol>
 
@@ -88,7 +135,8 @@ export function ChainPanel({ detail, timeZoneLabel, onClose }: ChainPanelProps) 
   );
 }
 
-function Leg({ leg, first }: { leg: ChainLeg; first: boolean }) {
+function Leg({ leg, first, isChain }: { leg: ChainLeg; first: boolean; isChain: boolean }) {
+  const origin = first && isChain ? delayOrigin(leg) : null;
   return (
     <li className="relative rounded-xl bg-white/[0.04] p-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -102,6 +150,16 @@ function Leg({ leg, first }: { leg: ChainLeg; first: boolean }) {
       <p className="mt-1 text-sm" style={{ color: rgb(leg.depDelay) }}>
         Left {lateLabel(leg.depDelay)}
       </p>
+      {origin && origin.minutes > 0 && (
+        // Where the chain's delay was born, so "Delay began at ORD" above makes sense even
+        // when this first flight came from somewhere else.
+        <p className="mt-1 flex items-center gap-2 text-xs leading-relaxed text-sky-200">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sky-300" />
+          {origin.at === "landing"
+            ? `Delay began here: ${origin.minutes} min lost in the air before landing at ${leg.dest}.`
+            : `Delay began here: ${origin.minutes} min of new delay leaving ${leg.origin}.`}
+        </p>
+      )}
       {!first && leg.inbound > 0 && (
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
           Plane arrived {leg.inbound} min late

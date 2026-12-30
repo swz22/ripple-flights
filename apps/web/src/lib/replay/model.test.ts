@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { delayColor } from "./colors";
 import {
+  biggestChainThrough,
   binAt,
   buildModel,
   chainDetail,
   controlPoint,
   curvePath,
+  delayOrigin,
   formatClock,
   pointOnCurve,
   progress,
   rippleTotals,
   sliceCurve,
+  storyStart,
   topAirportsHit,
 } from "./model";
 import type { ReplayDay } from "./types";
@@ -138,7 +141,26 @@ describe("buildModel", () => {
 
   it("ranks the airports that received the most delay so far", () => {
     expect(topAirportsHit(model, 700)).toEqual([]);
-    expect(topAirportsHit(model, 850)).toEqual([{ code: "DEN", city: "Denver", minutes: 60 }]);
+    expect(topAirportsHit(model, 850)).toEqual([
+      { index: 1, code: "DEN", city: "Denver", minutes: 60 },
+    ]);
+  });
+
+  it("starts the story an hour before the delay starts spreading, on the half hour", () => {
+    // The tiny day's only carrying flight is DFW -> DEN, passing on 60 min.
+    const carrying = model.ripple.filter((l) => l.carried > 0);
+    const onset = Math.min(...carrying.map((l) => l.dep));
+    expect(storyStart(model)).toBe(Math.max(model.start, Math.floor((onset - 60) / 30) * 30));
+    expect(storyStart(model)).toBeLessThan(onset);
+    // No delay passed on: start at the beginning of the day.
+    expect(storyStart({ ...model, ripple: [] })).toBe(model.start);
+  });
+
+  it("finds the biggest chain through an airport, once it has happened", () => {
+    const den = 1;
+    expect(biggestChainThrough(model, den, 700)).toBeNull();
+    expect(biggestChainThrough(model, den, 850)).toBe(1);
+    expect(biggestChainThrough(model, 0, 850)).toBeNull(); // ATL: nothing passed on
   });
 
   it("totals delay passed on, as it happens", () => {
@@ -176,5 +198,21 @@ describe("delayColor", () => {
     expect(delayColor(0)).toEqual([148, 178, 230, 255]);
     expect(delayColor(15)).toEqual([251, 191, 36, 255]);
     expect(delayColor(500, 100)).toEqual([190, 24, 93, 100]);
+  });
+});
+
+describe("delayOrigin", () => {
+  const leg = { depDelay: 0, arrDelay: 32, newDelay: 0 } as Parameters<typeof delayOrigin>[0];
+
+  it("says the delay began on landing when most of it was picked up in the air", () => {
+    // Left on time, landed 32 min late: the delay was born at the destination.
+    expect(delayOrigin(leg)).toEqual({ at: "landing", minutes: 32 });
+  });
+
+  it("says the delay began on departure when that's where most of it came from", () => {
+    expect(delayOrigin({ ...leg, depDelay: 40, arrDelay: 45, newDelay: 40 })).toEqual({
+      at: "departure",
+      minutes: 40,
+    });
   });
 });

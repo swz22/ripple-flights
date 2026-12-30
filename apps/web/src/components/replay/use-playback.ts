@@ -5,14 +5,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** Simulated minutes that pass per real second, at 1x speed. */
 export const MINUTES_PER_SECOND = 30;
 
-/** Animation clock: advances `time` from start to end while playing. */
-export function usePlayback(start: number, end: number) {
-  const [time, setTime] = useState(start);
-  const [playing, setPlaying] = useState(false);
+/**
+ * Animation clock: advances `time` from start to end while playing. It opens at `begin`
+ * (defaults to `start`) and, when `autoplay` is set, starts playing straight away.
+ */
+export function usePlayback(
+  start: number,
+  end: number,
+  { begin = start, autoplay = false }: { begin?: number; autoplay?: boolean } = {},
+) {
+  const [time, setTime] = useState(begin);
+  const [playing, setPlaying] = useState(autoplay);
   const [speed, setSpeed] = useState(1);
   const last = useRef<number | null>(null);
 
-  useEffect(() => setTime(start), [start]);
+  useEffect(() => setTime(begin), [begin]);
+  // The reduced-motion preference is only known after the first render, so follow
+  // `autoplay` when it changes (it settles once, before the visitor touches anything).
+  useEffect(() => setPlaying(autoplay), [autoplay]);
 
   useEffect(() => {
     if (!playing) {

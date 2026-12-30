@@ -3,14 +3,17 @@
 import dynamic from "next/dynamic";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePrefersReducedMotion } from "@/components/map/us-base";
 import { causeSentence } from "@/lib/replay/days";
 import { loadReplayDay } from "@/lib/replay/load";
 import {
+  biggestChainThrough,
   buildModel,
   chainDetail,
   progress,
   type ReplayModel,
   rippleTotals,
+  storyStart,
   topAirportsHit,
 } from "@/lib/replay/model";
 import type { ReplayDay, ReplayDayInfo } from "@/lib/replay/types";
@@ -119,7 +122,11 @@ export function ReplayView({ info, days }: ReplayViewProps) {
 }
 
 function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
-  const playback = usePlayback(model.start, model.end);
+  // Open just before the delays begin, playing, so the first thing visitors see is the
+  // story moving. With reduced motion, it waits at the same moment for them to press play.
+  const reducedMotion = usePrefersReducedMotion();
+  const begin = useMemo(() => storyStart(model), [model]);
+  const playback = usePlayback(model.start, model.end, { begin, autoplay: !reducedMotion });
   const { time } = playback;
   const [selectedFlight, setSelectedFlight] = useState<number | null>(null);
   const detail = useMemo(
@@ -127,6 +134,12 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
     [model, selectedFlight],
   );
   const closePanel = useCallback(() => setSelectedFlight(null), []);
+  // "Hit hardest" rows open the biggest chain through that airport: a way into the
+  // chains that doesn't need a mouse.
+  const openThrough = useCallback(
+    (airport: number) => setSelectedFlight(biggestChainThrough(model, airport, time)),
+    [model, time],
+  );
 
   const stats = useMemo(() => {
     let airborne = 0;
@@ -148,7 +161,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         <div className="pointer-events-none absolute inset-x-4 top-[26rem] space-y-5 sm:hidden [@media(max-height:799px)]:hidden">
           <Legend sourceAirport={day.source_airport} />
           <div className="[@media(max-height:919px)]:hidden">
-            <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+            <ImpactList
+              sourceAirport={day.source_airport}
+              airports={stats.top.slice(0, 3)}
+              onOpen={openThrough}
+            />
           </div>
         </div>
       )}
@@ -156,7 +173,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         // Tablets held upright: side by side, between the map and the controls.
         <div className="pointer-events-none absolute inset-x-6 bottom-52 hidden grid-cols-2 gap-10 sm:portrait:grid">
           <Legend sourceAirport={day.source_airport} />
-          <ImpactList sourceAirport={day.source_airport} airports={stats.top.slice(0, 3)} />
+          <ImpactList
+            sourceAirport={day.source_airport}
+            airports={stats.top.slice(0, 3)}
+            onOpen={openThrough}
+          />
         </div>
       )}
       {!detail && (
@@ -165,7 +186,11 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
             Map key
           </h2>
           <Legend sourceAirport={day.source_airport} />
-          <ImpactList sourceAirport={day.source_airport} airports={stats.top} />
+          <ImpactList
+            sourceAirport={day.source_airport}
+            airports={stats.top}
+            onOpen={openThrough}
+          />
           {/* Tall desktops: here, beside the key, leaving the left column for the story. */}
           <div className="hidden w-56 desk:block">
             <SelectHint />
@@ -195,14 +220,22 @@ function Player({ model, day }: { model: ReplayModel; day: ReplayDay }) {
         </div>
       )}
       {detail && (
-        <ChainPanel detail={detail} timeZoneLabel={timeZoneLabel(day)} onClose={closePanel} />
+        <ChainPanel
+          detail={detail}
+          replayAirport={day.source_airport}
+          timeZoneLabel={timeZoneLabel(day)}
+          onClose={closePanel}
+        />
       )}
 
       <section
         aria-label="Replay controls"
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/95 to-transparent px-4 pt-10 pb-6 sm:px-6"
       >
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:landscape:hidden [@media(max-height:500px)]:hidden">
+        {/* On phones the chain panel sits over this row, so it steps aside while one is open. */}
+        <div
+          className={`mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:landscape:hidden [@media(max-height:500px)]:hidden ${detail ? "max-sm:hidden" : ""}`}
+        >
           <dl className="grid grid-cols-3 gap-4 text-sm sm:max-w-xl">
             <Stats day={day} stats={stats} />
           </dl>

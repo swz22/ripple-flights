@@ -242,10 +242,45 @@ export function topAirportsHit(model: ReplayModel, time: number, limit = 5) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([index, total]) => ({
+      index,
       code: model.day.airports.code[index],
       city: model.day.airports.city[index],
       minutes: total,
     }));
+}
+
+/**
+ * Where playback should begin: an hour before the source airport's delay really starts
+ * spreading (the first 5% of the minutes it passed on), on the half hour. Visitors land
+ * just before the story instead of on an empty map at the start of the day.
+ */
+export function storyStart(model: ReplayModel): number {
+  const carrying = model.ripple.filter((leg) => leg.carried > 0).sort((a, b) => a.dep - b.dep);
+  const total = carrying.reduce((sum, leg) => sum + leg.carried, 0);
+  if (total === 0) return model.start;
+  let sum = 0;
+  let onset = carrying[0].dep;
+  for (const leg of carrying) {
+    sum += leg.carried;
+    onset = leg.dep;
+    if (sum >= total * 0.05) break;
+  }
+  const lead = Math.floor((onset - 60) / 30) * 30;
+  return Math.max(model.start, Math.min(model.end, lead));
+}
+
+/**
+ * The flight that carried the most of the source airport's delay out of `airport` so far:
+ * the "Hit hardest" list opens its chain, giving keyboard users a way into the chains.
+ */
+export function biggestChainThrough(model: ReplayModel, airport: number, time: number) {
+  let best: RippleLeg | null = null;
+  for (const leg of model.ripple) {
+    if (leg.origin === airport && leg.dep <= time && leg.carried > (best?.carried ?? 0)) {
+      best = leg;
+    }
+  }
+  return best?.index ?? null;
 }
 
 /** Clock label for minutes from local midnight, e.g. 1035 -> "5:15 PM", 1500 -> "1:00 AM +1". */
@@ -292,6 +327,19 @@ export interface ChainDetail {
   /** The plane's next flight after the chain ended, if it flew that day. */
   after: ChainLeg | null;
   totalCarried: number;
+}
+
+/**
+ * How a chain's first flight created its delay, matching the pipeline's rule for the
+ * chain's starting airport: if more delay was picked up in the air or waiting to land
+ * than at departure, the delay began on landing at the destination; otherwise it began
+ * on leaving the origin.
+ */
+export function delayOrigin(leg: ChainLeg): { at: "landing" | "departure"; minutes: number } {
+  const air = Math.max(0, leg.arrDelay - leg.depDelay);
+  return air > leg.newDelay
+    ? { at: "landing", minutes: air }
+    : { at: "departure", minutes: leg.newDelay };
 }
 
 /** The delay chain that a flight belongs to, for the detail panel. */
